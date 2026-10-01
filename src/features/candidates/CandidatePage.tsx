@@ -44,7 +44,7 @@ function FinalizationStage({ candidate }: { candidate: Candidate }) {
 
 type WorkflowAction = 'offer' | 'offer-response' | 'contract' | 'signed-contract' | 'cancel'
 
-function WorkflowDialog({ candidate, action, onClose }: { candidate: Candidate; action: WorkflowAction; onClose: () => void }) {
+function WorkflowDialog({ candidate, action, onClose, onConfirm }: { candidate: Candidate; action: WorkflowAction; onClose: () => void; onConfirm: (action: WorkflowAction) => void }) {
   const [salary, setSalary] = useState('Rp 6.500.000')
   const [benefit, setBenefit] = useState('BPJS Kesehatan, BPJS Ketenagakerjaan, uang makan')
   const offer = action === 'offer'
@@ -55,21 +55,35 @@ function WorkflowDialog({ candidate, action, onClose }: { candidate: Candidate; 
     {action === 'contract' && <><div className="workflow-document"><FileSignature size={22} /><div><strong>Kontrak siap dibuat otomatis</strong><span>Gaji, benefit, tanggal efektif, dan data kandidat dari offering akan terisi ke draft perjanjian kerja.</span></div></div><p className="workflow-description">Setelah dokumen terbentuk, kirimkan kontrak kepada kandidat untuk ditandatangani.</p></>}
     {action === 'signed-contract' && <><p className="workflow-description">Unggah kontrak yang telah ditandatangani kandidat. Kandidat akan otomatis masuk ke tahap onboarding setelah berhasil diunggah.</p><label className="workflow-upload"><Upload size={21} /><strong>Unggah kontrak bertanda tangan</strong><span>PDF, maksimal 10 MB</span><input type="file" accept="application/pdf" /></label></>}
     {action === 'cancel' && <div className="workflow-warning"><strong>Kandidat tidak akan melanjutkan tahapan finalisasi.</strong><span>Status kandidat akan berubah menjadi Batal join dan seluruh proses aktif dihentikan.</span></div>}
-  </div><footer><Button variant="outline" onClick={onClose}>Kembali</Button><Button variant={action === 'cancel' ? 'outline' : 'primary'} className={action === 'cancel' ? 'workflow-cancel-button' : ''} onClick={onClose}>{action === 'offer' ? <Send size={16} /> : action === 'signed-contract' || action === 'offer-response' ? <Upload size={16} /> : action === 'contract' ? <FileSignature size={16} /> : undefined}{data.submit}</Button></footer></section></div>
+  </div><footer><Button variant="outline" onClick={onClose}>Kembali</Button><Button variant={action === 'cancel' ? 'outline' : 'primary'} className={action === 'cancel' ? 'workflow-cancel-button' : ''} onClick={() => onConfirm(action)}>{action === 'offer' ? <Send size={16} /> : action === 'signed-contract' || action === 'offer-response' ? <Upload size={16} /> : action === 'contract' ? <FileSignature size={16} /> : undefined}{data.submit}</Button></footer></section></div>
 }
 
 function CandidateTable({ rows, showOnboardingSource, onViewApplications, onStartOnboarding }: { rows: Candidate[]; showOnboardingSource: boolean; onViewApplications: (candidate: Candidate) => void; onStartOnboarding: (candidate: Candidate) => void }) {
   const [expandedId, setExpandedId] = useState<number | null>(rows[0]?.id ?? null)
   const [actionCandidate, setActionCandidate] = useState<Candidate | null>(null)
   const [workflow, setWorkflow] = useState<{ candidate: Candidate; action: WorkflowAction } | null>(null)
+  const [finalizationUpdates, setFinalizationUpdates] = useState<Record<number, Partial<Candidate>>>({})
   const actionMenuRef = useRef<HTMLDivElement>(null)
+  const completeWorkflow = (action: WorkflowAction) => {
+    if (!workflow) return
+    const next = action === 'offer' ? { finalizationStage: 'Offering' as const, finalizationStatus: 'Menunggu respons kandidat' as const }
+      : action === 'offer-response' ? { finalizationStage: 'Kontrak' as const, finalizationStatus: 'Belum membuat kontrak' as const }
+        : action === 'contract' ? { finalizationStage: 'Kontrak' as const, finalizationStatus: 'Menunggu tanda tangan kandidat' as const }
+          : action === 'signed-contract' ? { finalizationStage: 'Onboarding' as const, finalizationStatus: 'Belum melakukan onboarding' as const }
+            : { finalizationStatus: 'Batal join' as const }
+    setFinalizationUpdates((current) => ({ ...current, [workflow.candidate.id]: next }))
+    setWorkflow(null)
+  }
 
   return <><div className="application-table-wrap"><table className={`application-table ${showOnboardingSource ? 'has-onboarding-source has-finalization-layout' : ''}`}><thead><tr>{showOnboardingSource ? <><th className="finalization-hidden" /><th>Kandidat</th><th>Kebutuhan pemenuhan</th><th>Posisi</th><th>Tahap finalisasi</th><th className="finalization-hidden" /><th className="finalization-hidden" /><th className="finalization-hidden" /><th className="action-cell">Aksi</th></> : <><th className="expand-cell" /><th>Kandidat</th><th>Jumlah lamaran</th><th>Lamaran terbaru</th><th>Status terbaru</th><th className="action-cell">Aksi</th></>}</tr></thead><tbody>
-    {rows.map((candidate, index) => {
+    {rows.map((originalCandidate, index) => {
+      const candidate = { ...originalCandidate, ...finalizationUpdates[originalCandidate.id] }
       const latest = latestApplication(candidate)
       const expanded = expandedId === candidate.id
       const cancel = { label: 'Batal join', onSelect: () => setWorkflow({ candidate, action: 'cancel' }) }
-      const finalizationActions = candidate.finalizationStage === 'Offering' && candidate.finalizationStatus === 'Belum membuat offering'
+      const finalizationActions = candidate.finalizationStatus === 'Batal join'
+        ? [{ label: 'Lihat daftar lamaran', icon: <Eye size={16} />, onSelect: () => onViewApplications(candidate) }]
+        : candidate.finalizationStage === 'Offering' && candidate.finalizationStatus === 'Belum membuat offering'
         ? [{ label: 'Buat offering', icon: <Send size={16} />, onSelect: () => setWorkflow({ candidate, action: 'offer' }) }, cancel]
         : candidate.finalizationStage === 'Offering'
           ? [{ label: 'Ubah offering', icon: <FileText size={16} />, onSelect: () => setWorkflow({ candidate, action: 'offer' }) }, { label: 'Lanjutkan ke pembuatan kontrak', icon: <Upload size={16} />, onSelect: () => setWorkflow({ candidate, action: 'offer-response' }) }, cancel]
@@ -92,7 +106,7 @@ function CandidateTable({ rows, showOnboardingSource, onViewApplications, onStar
       </>
     })}
   </tbody></table>{rows.length === 0 && <div className="empty-state"><Search size={25} /><strong>Tidak ada kandidat ditemukan</strong><p>Coba ubah kata kunci atau filter.</p></div>}</div>
-  {workflow && <WorkflowDialog candidate={workflow.candidate} action={workflow.action} onClose={() => setWorkflow(null)} />}</>
+  {workflow && <WorkflowDialog candidate={workflow.candidate} action={workflow.action} onClose={() => setWorkflow(null)} onConfirm={completeWorkflow} />}</>
 }
 
 export function CandidatePage({ tab, candidates, onTabChange, onViewApplications, onStartOnboarding, onExport, onBankData }: CandidatePageProps) {

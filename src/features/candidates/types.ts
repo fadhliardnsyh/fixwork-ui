@@ -21,7 +21,7 @@ export type Candidate = {
   po?: string
   phase: CandidateTab
   finalizationStage?: 'Offering' | 'Kontrak' | 'Onboarding'
-  finalizationStatus?: 'Belum membuat offering' | 'Menunggu respons kandidat' | 'Belum membuat kontrak' | 'Menunggu tanda tangan kandidat' | 'Belum melakukan onboarding'
+  finalizationStatus?: 'Belum membuat offering' | 'Menunggu respons kandidat' | 'Belum membuat kontrak' | 'Menunggu tanda tangan kandidat' | 'Belum melakukan onboarding' | 'Batal join'
   contractType?: string
   grade?: string
   initials: string
