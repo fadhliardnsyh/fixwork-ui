@@ -12,7 +12,7 @@ import type { PurchaseRequest } from './features/purchase-orders/PurchaseRequest
 function App() {
   const [activeItem, setActiveItem] = useState('Permintaan PO')
   const [activePage, setActivePage] = useState<'purchase-orders' | 'purchase-order-detail' | 'candidate-management' | 'candidate-detail'>('purchase-orders')
-  const [candidateTab, setCandidateTab] = useState<CandidateTab>('rekrutmen')
+  const [candidateTab, setCandidateTab] = useState<CandidateTab>('list')
   const [selectedCandidateId, setSelectedCandidateId] = useState<number | null>(null)
   const [onboarding, setOnboarding] = useState<{ candidateId: number; applicationId: number } | null>(null)
   const [selectedRequest, setSelectedRequest] = useState<PurchaseRequest | null>(null)
@@ -21,7 +21,7 @@ function App() {
     if (label === 'Permintaan PO') setActivePage('purchase-orders')
     if (label === 'Manajemen Kandidat') setActivePage('candidate-management')
   }
-  const candidates = candidateData.filter((candidate) => candidate.phase === candidateTab)
+  const candidates = candidateTab === 'list' ? candidateData : candidateData.filter((candidate) => candidate.phase === 'finalization')
   const selectedCandidate = candidateData.find((candidate) => candidate.id === selectedCandidateId)
   const onboardingCandidate = candidateData.find((candidate) => candidate.id === onboarding?.candidateId) ?? null
   const onboardingApplication = onboardingCandidate?.applications.find((application) => application.id === onboarding?.applicationId) ?? null
@@ -31,7 +31,7 @@ function App() {
 
   return <div className="app-shell"><Sidebar activeItem={activeItem} onNavigate={handleNavigate} /><div className="workspace"><Topbar onBack={backFromDetail} canGoBack={activePage === 'candidate-detail' || activePage === 'purchase-order-detail'} pageLabel={activePage === 'purchase-orders' || activePage === 'purchase-order-detail' ? 'Permintaan PO' : 'Manajemen Kandidat'} />
     {activePage === 'candidate-management'
-      ? <CandidatePage tab={candidateTab} candidates={candidates} onTabChange={setCandidateTab} onViewApplications={(candidate) => openCandidateDetail(candidate.id)} onExport={downloadCandidatesCsv} onBankData={() => undefined} />
+      ? <CandidatePage tab={candidateTab} candidates={candidates} onTabChange={setCandidateTab} onViewApplications={(candidate) => openCandidateDetail(candidate.id)} onStartOnboarding={(candidate) => setOnboarding({ candidateId: candidate.id, applicationId: candidate.applications.find((application) => application.status === 'Accepted')?.id ?? candidate.applications[0].id })} onExport={downloadCandidatesCsv} onBankData={() => undefined} />
       : activePage === 'candidate-detail' && selectedCandidate
         ? <ApplicationDetailPage candidate={selectedCandidate} onBack={backToCandidateManagement} onStartOnboarding={(candidate, application) => setOnboarding({ candidateId: candidate.id, applicationId: application.id })} />
         : activePage === 'purchase-order-detail' && selectedRequest
