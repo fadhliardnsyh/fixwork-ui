@@ -65,23 +65,25 @@ export type ActionPopoverItem = {
 
 export function ActionPopover({ anchorRef, actions, label, onClose }: { anchorRef: RefObject<HTMLElement | null>; actions: ActionPopoverItem[]; label: string; onClose: () => void }) {
   const menuRef = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState({ top: -9999, left: -9999 })
+  const [position, setPosition] = useState({ top: 72, left: Math.max(8, window.innerWidth - 208) })
 
   useLayoutEffect(() => {
     const updatePosition = () => {
       const anchor = anchorRef.current
-      if (!anchor) return
+      if (!anchor) return false
       const rect = anchor.getBoundingClientRect()
       const menuWidth = 200
       const menuHeight = actions.length * 38 + 12
       const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth))
       const top = rect.bottom + 7 + menuHeight > window.innerHeight ? Math.max(8, rect.top - menuHeight - 7) : rect.bottom + 7
       setPosition({ top, left })
+      return true
     }
-    updatePosition()
+    const positioned = updatePosition()
+    const frame = positioned ? undefined : window.requestAnimationFrame(updatePosition)
     window.addEventListener('resize', updatePosition)
     document.addEventListener('scroll', updatePosition, true)
-    return () => { window.removeEventListener('resize', updatePosition); document.removeEventListener('scroll', updatePosition, true) }
+    return () => { if (frame) window.cancelAnimationFrame(frame); window.removeEventListener('resize', updatePosition); document.removeEventListener('scroll', updatePosition, true) }
   }, [actions.length, anchorRef])
 
   useEffect(() => {
@@ -95,8 +97,8 @@ export function ActionPopover({ anchorRef, actions, label, onClose }: { anchorRe
     return () => { document.removeEventListener('mousedown', closeOnOutsidePress); window.removeEventListener('keydown', closeOnEscape) }
   }, [anchorRef, onClose])
 
-  return createPortal(<div ref={menuRef} className="action-popover" style={position} role="menu" aria-label={label}>
-    {actions.map((action) => <button type="button" role="menuitem" disabled={action.disabled} key={action.label} onClick={() => { if (action.disabled) return; onClose(); action.onSelect() }}>{action.icon}{action.label}</button>)}
+  return createPortal(<div ref={menuRef} className="action-popover" style={position} role="menu" aria-label={label} onMouseDown={(event) => event.stopPropagation()}>
+    {actions.map((action) => <button type="button" role="menuitem" disabled={action.disabled} key={action.label} onClick={() => { if (action.disabled) return; action.onSelect(); onClose() }}>{action.icon}{action.label}</button>)}
   </div>, document.body)
 }
 
