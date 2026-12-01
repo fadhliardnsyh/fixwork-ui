@@ -27,6 +27,16 @@ export type Candidate = {
   initials: string
   avatar: string
   applications: Application[]
+  profile?: {
+    experience: string
+    birthInfo: string
+    age: number
+    gender: 'Laki-laki' | 'Perempuan'
+    maritalStatus: string
+    religion: string
+    cvUrl?: string
+    portfolioUrl?: string
+  }
 }
 
 export type OnboardingPlan = {

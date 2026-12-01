@@ -1,0 +1,14 @@
+{
+  "name": "FixWork Design",
+  "short_name": "FixWork",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "theme_color": "#3B70FF",
+  "background_color": "#FFFFFF"
+}

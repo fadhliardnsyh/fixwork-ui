@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, Eye, EyeOff, Info, X } from 'lucide-react'
-import { Avatar, Button, TextField, usePresence } from '../../components/ui'
+import { Avatar, Button, motionDuration, ProgressStepper, TextField, usePresence } from '../../components/ui'
 import type { Application, Candidate, OnboardingPlan } from './types'
 
 type CandidateDrawerProps = {
@@ -19,7 +19,7 @@ function PasswordField({ label, value, placeholder, onChange }: PasswordFieldPro
 }
 
 export function CandidateDrawer({ candidate, application, plan, onClose, onSave }: CandidateDrawerProps) {
-  const { rendered, visible } = usePresence(candidate, 220)
+  const { rendered, visible } = usePresence(candidate, motionDuration.modal)
   const [step, setStep] = useState<1 | 2>(1)
   const [accountPassword, setAccountPassword] = useState('')
   const [accountConfirmation, setAccountConfirmation] = useState('')
@@ -64,13 +64,13 @@ export function CandidateDrawer({ candidate, application, plan, onClose, onSave 
     <header className="onboarding-modal-header"><h2>Onboarding Karyawan</h2><Button variant="icon" onClick={onClose} aria-label="Tutup onboarding"><X size={29} /></Button></header>
     <div className="onboarding-modal-body">
       <div className="onboarding-person"><Avatar candidate={rendered} large /><div><strong>{rendered.name}</strong><span>{rendered.email}</span></div></div>
-      <div className="onboarding-step-indicator" aria-label={`Langkah ${step} dari 2`}><span className={step === 1 ? 'is-current' : 'is-complete'}>1</span><i /><span className={step === 2 ? 'is-current' : ''}>2</span><small>{step === 1 ? 'Akun FixWork' : 'Kebutuhan kekaryawanan'}</small></div>
+      <ProgressStepper steps={[{ id: 'account', label: 'Akun FixWork' }, { id: 'employment', label: 'Kebutuhan kekaryawanan' }]} currentStep={step} ariaLabel={`Langkah ${step} dari 2`} />
       {step === 1 ? <div className="onboarding-form-step" key="account-step">
         <section className="onboarding-section"><h3>Akun FixWork</h3><label className="onboarding-field"><span>Email Pribadi <Info size={17} /></span><input value={rendered.email} disabled /></label><PasswordField label="Password Akun" value={accountPassword} onChange={setAccountPassword} placeholder="Buatkan password untuk akun FixWork..." /><PasswordField label="Konfirmasi Password Akun" value={accountConfirmation} onChange={setAccountConfirmation} placeholder="Konfirmasi kembali password akun..." /></section>
         <section className="onboarding-section onboarding-section--optional"><h3>Email Kekaryawanan <em>(Opsional)</em></h3><label className="onboarding-field"><span>Email Kekaryawanan <Info size={17} /></span><input type="email" value={workEmail} onChange={(event) => setWorkEmail(event.target.value)} placeholder="Masukkan email kekaryawanan..." /></label><PasswordField label="Password Email" value={emailPassword} onChange={setEmailPassword} placeholder="Buatkan password untuk email kekaryawanan..." /><PasswordField label="Konfirmasi Password Email" value={emailConfirmation} onChange={setEmailConfirmation} placeholder="Konfirmasi kembali password email..." /></section>
       </div> : <div className="onboarding-form-step" key="employment-step"><section className="onboarding-section"><h3>Kebutuhan Kekaryawanan</h3><label className="onboarding-field"><span>NIP <Info size={17} /></span><input value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} /></label><label className="onboarding-field"><span>Jadwal Kerja <Info size={17} /></span><div className="select-control"><select value={workSchedule} onChange={(event) => setWorkSchedule(event.target.value)}><option>Office Hour</option><option>Shift Pagi</option><option>Shift Malam</option><option>Remote</option></select><ChevronDown size={20} /></div></label><label className="onboarding-field"><span>Role Akun <Info size={17} /></span><div className="select-control"><select value={accountRole} onChange={(event) => setAccountRole(event.target.value)}><option>Staff</option><option>Supervisor</option><option>Manager</option></select><ChevronDown size={20} /></div></label></section></div>}
       {error && <p className="onboarding-error" role="alert">{error}</p>}
     </div>
-    <footer className="onboarding-modal-footer">{step === 1 ? <Button variant="outline" onClick={onClose}>Batalkan</Button> : <Button variant="outline" onClick={() => { setError(''); setStep(1) }}>Kembali</Button>}<Button variant="primary" onClick={step === 1 ? nextStep : submit}>{step === 1 ? 'Selanjutnya' : 'Mulai onboarding'}</Button></footer>
+    <footer className="onboarding-modal-footer action-footer">{step === 1 ? <Button variant="outline" onClick={onClose}>Batalkan</Button> : <Button variant="outline" onClick={() => { setError(''); setStep(1) }}>Kembali</Button>}<Button variant="primary" onClick={step === 1 ? nextStep : submit}>{step === 1 ? 'Selanjutnya' : 'Mulai onboarding'}</Button></footer>
   </section></div>
 }
