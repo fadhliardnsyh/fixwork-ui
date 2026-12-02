@@ -26,6 +26,8 @@ import { SchedulePage, ScheduleTemplateListPage, ScheduleTemplateEditorPage } fr
 import { scheduleTemplateSeed, type ScheduleTemplate, type ScheduleKind } from './features/schedule/scheduleData'
 import { PayrollComponentsPage } from './features/payroll/PayrollComponentsPage'
 import { MobileAppSettingsPage } from './features/settings/MobileAppSettingsPage'
+import { DriverFitToDrivePage } from './features/fit-to-drive/DriverFitToDrivePage'
+import type { DriverAssessmentConfiguration } from './features/fit-to-drive/fitToDrive'
 import { employeeDirectorySeed } from './features/employees/employeeData'
 import type { EmployeeDirectoryRecord } from './features/employees/employeeData'
 import type { EmployeeUpdateRequestDemo } from './features/employees/employeeUpdateRequests'
@@ -115,6 +117,8 @@ function App() {
   const [kpiPeriodPlans, setKpiPeriodPlans] = useState<KpiPeriodPlan[]>(() => createAssessmentDemoKpiPeriodPlans(performanceAssessments))
   const [performanceScoringConfiguration, setPerformanceScoringConfiguration] = useState<PerformanceScoringConfiguration>(defaultPerformanceScoringConfiguration)
   const [performanceScoringConfigurationVersions, setPerformanceScoringConfigurationVersions] = useState<PerformanceScoringConfiguration[]>([defaultPerformanceScoringConfiguration])
+  const [driverAssessmentConfiguration, setDriverAssessmentConfiguration] = useState<DriverAssessmentConfiguration>({ name: 'Driver Fit-to-Drive Assessment', enabled: false, version: 0, questions: [] })
+  const [driverAssessmentDraft, setDriverAssessmentDraft] = useState<DriverAssessmentConfiguration>({ name: 'Driver Fit-to-Drive Assessment', enabled: false, version: 1, questions: [] })
   const [questionnaireRecords, setQuestionnaireRecords] = useState<QuestionnaireRecord[]>(questionnaireDemoData)
   const [questionnaireListState, setQuestionnaireListState] = useState<QuestionnaireListState>({ search: '', typeFilter: 'Semua jenis', statusFilter: 'Semua status', page: 1, pageSize: 10 })
   const [poContextRole, setPOContextRoleState] = useState<POContextRole>(readPOContextRole)
@@ -243,6 +247,8 @@ function App() {
   const scheduleEditorId = path.match(/^\/hr-core\/jadwal-kerja\/templates\/([^/]+)$/)?.[1]
   const scheduleEditorTemplate = scheduleTemplates.find((item) => item.id === decodeURIComponent(scheduleEditorId ?? ''))
   const scheduleEditorRoute = Boolean(scheduleEditorId)
+  const driverFitToDriveRoute = path === '/pengaturan/kehadiran' || path === '/pengaturan/kehadiran/formulir-tambahan'
+  const driverFitToDriveView = params.get('view') === 'preview' ? 'preview' : 'config'
   const isDetail = Boolean(candidateDetailId || poDetailNumber || reductionDetailId || employeeProfileId || employeeEditEmployeeId || isQuestionnaireCreation || (legacyPerformanceRoute && performanceFormId) || assessmentRoute && !assessmentListPage || assessmentTemplateEditorRoute || kpiTemplateEditorRoute || payrollComponentEditorRoute || employeeUpdateCreateRoute || scheduleEditorRoute)
   const routeTransitionKey = path
   const scoringConfigurationPage = path === '/performa/konfigurasi-penilaian'
@@ -400,6 +406,8 @@ function App() {
           ? <ScheduleTemplateEditorPage key={scheduleEditorId} template={scheduleEditorTemplate} kind={params.get('kind') as ScheduleKind | undefined} initialEmployeeId={params.get('employeeId') ?? undefined} onSave={(template) => { setScheduleTemplates((current) => { const transferredIds = new Set(template.employeeIds); const withoutTransferred = current.map((item) => item.id === template.id ? item : { ...item, employeeIds: item.employeeIds.filter((id) => !transferredIds.has(id)) }); return withoutTransferred.some((item) => item.id === template.id) ? withoutTransferred.map((item) => item.id === template.id ? template : item) : [template, ...withoutTransferred] }); goTo(`/hr-core/jadwal-kerja/templates?kind=${encodeURIComponent(template.kind)}`) }} />
         : path === '/hr-core/absensi'
           ? <AttendancePage employees={employeeDirectory} orders={issuedOrders} employeeId={params.get('employeeId') ?? undefined} />
+        : driverFitToDriveRoute
+          ? <DriverFitToDrivePage configuration={driverAssessmentConfiguration} draftConfiguration={driverAssessmentDraft} view={driverFitToDriveView} onNavigate={(view) => goTo(`/pengaturan/kehadiran${view === 'config' ? '' : `?view=${view}`}`)} onSaveDraftConfiguration={setDriverAssessmentDraft} onActivateConfiguration={(next) => { setDriverAssessmentConfiguration(next); setDriverAssessmentDraft(next) }} onDisableConfiguration={() => { setDriverAssessmentConfiguration((current) => ({ ...current, enabled: false })); setDriverAssessmentDraft((current) => ({ ...current, enabled: false })) }} />
         : path === '/pengaturan/mobile-app'
           ? <MobileAppSettingsPage employees={employeeDirectory} />
         : path.startsWith('/compensation-benefit/komponen-payroll')

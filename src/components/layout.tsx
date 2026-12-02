@@ -70,6 +70,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
     { label: 'Akses Pengguna', route: '/pengaturan/akses-pengguna', placeholder: true },
     { label: 'Konfigurasi Persetujuan', route: '/pengaturan/persetujuan', placeholder: true },
     { label: 'Konfigurasi Kehadiran', route: '/pengaturan/kehadiran', placeholder: true },
+    { label: 'Formulir Tambahan', route: '/pengaturan/kehadiran/formulir-tambahan' },
     { label: 'Konfigurasi Pemberitahuan', route: '/pengaturan/pemberitahuan', placeholder: true },
     { label: 'Mobile App', route: '/pengaturan/mobile-app' },
   ] },

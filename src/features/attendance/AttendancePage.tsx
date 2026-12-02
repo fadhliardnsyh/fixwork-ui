@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { CircleCheck, Clock3, Eye, MapPin, MoreHorizontal, Search, UsersRound } from 'lucide-react'
-import { ActionPopover, Button, EmptyState, SegmentedTabs, SelectField, Surface, TextField } from '../../components/ui'
+import { ActionPopover, Button, DialogModal, EmptyState, SegmentedTabs, SelectField, Surface, TextField } from '../../components/ui'
 import { CompactBarChart } from '../../components/CompactBarChart'
 import { DonutChart, type DonutDatum } from '../../components/DonutChart'
 import { DatePicker } from '../../components/DatePicker'
@@ -10,6 +10,7 @@ import { AttendanceDetailModal } from '../purchase-orders/AttendanceDetailModal'
 import { getAttendanceLocation, getAttendanceStatusClass } from '../purchase-orders/attendancePresentation'
 import type { IssuedPurchaseOrder, POAttendance, POAttendanceEvidence } from '../purchase-orders/issuedPurchaseOrders'
 import type { EmployeeDirectoryRecord } from '../employees/employeeData'
+import type { DriverAssessmentSubmission } from '../fit-to-drive/fitToDrive'
 
 export type AttendanceRow = {
   id: string
@@ -144,17 +145,32 @@ function AttendanceAction({ row, onView }: { row: AttendanceRow; onView: (row: A
   </div>
 }
 
-export function AttendanceTable({ rows, onView, emptyTitle = 'Tidak ada data absensi', emptyText = 'Tidak ada data absensi pada rentang tanggal ini.', caption = 'Daftar absensi', resetKey }: {
+const fitResultClass = (result: DriverAssessmentSubmission['systemResult']) => result === 'Layak Mengemudi' ? 'is-fit-ready' : result === 'Layak dengan Catatan' ? 'is-fit-note' : 'is-fit-unready'
+
+function AttendanceAssessmentAttachment({ submission, onView }: { submission?: DriverAssessmentSubmission; onView: (submission: DriverAssessmentSubmission) => void }) {
+  if (!submission) return <span className="attendance-assessment-empty">—</span>
+  return <div className="attendance-assessment-attachment"><span className={`attendance-assessment-badge ${fitResultClass(submission.systemResult)}`}>{submission.systemResult}</span><Button variant="link" onClick={() => onView(submission)}>Lihat Assessment</Button></div>
+}
+
+function AttendanceAssessmentDetail({ submission, onClose }: { submission: DriverAssessmentSubmission | null; onClose: () => void }) {
+  if (!submission) return null
+  return <DialogModal title="Detail Assessment" onClose={onClose} className="attendance-assessment-detail"><div className="attendance-assessment-detail-body"><dl><div><dt>Driver</dt><dd>{submission.driverName} · {submission.employeeId}</dd></div><div><dt>Clock-in</dt><dd>{submission.clockedInAt}</dd></div><div><dt>Assessment dikirim</dt><dd>{submission.submittedAt}</dd></div><div><dt>Versi konfigurasi</dt><dd>{submission.configurationVersion}</dd></div></dl><div className="attendance-assessment-outcome"><strong className={`attendance-assessment-badge ${fitResultClass(submission.systemResult)}`}>{submission.systemResult}</strong><p>{submission.explanation}</p></div><h3>Jawaban</h3>{submission.answers.map((answer) => <article className="attendance-assessment-answer" key={answer.questionId}><div><strong>{answer.prompt}</strong><p>{answer.answer}{answer.unit ? ` ${answer.unit}` : ''}</p>{answer.category && <small>{answer.category} · {answer.scoringRule}</small>}</div></article>)}<p className="attendance-clock-in-retained">Clock-in tetap tercatat pada data kehadiran.</p></div></DialogModal>
+}
+
+export function AttendanceTable({ rows, onView, assessmentSubmissions = [], emptyTitle = 'Tidak ada data absensi', emptyText = 'Tidak ada data absensi pada rentang tanggal ini.', caption = 'Daftar absensi', resetKey }: {
   rows: AttendanceRow[]
   onView: (row: AttendanceRow) => void
+  assessmentSubmissions?: DriverAssessmentSubmission[]
   emptyTitle?: string
   emptyText?: string
   caption?: string
   resetKey?: string
 }) {
+  const [assessmentDetail, setAssessmentDetail] = useState<DriverAssessmentSubmission | null>(null)
+  const submissionsByClockIn = new Map(assessmentSubmissions.map((submission) => [submission.clockInId, submission]))
   return <div className="attendance-table-wrap">
-    <SharedDataTable wrapperClassName="attendance-shared-table" dataCount={rows.length} resetKey={resetKey ?? rows.map((row) => row.id).join('|')} caption={caption} stickyActionColumn pageSizeOptions={[10, 20, 50]}>
-      <table className="attendance-table"><caption className="sr-only">{caption}</caption><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Absen Masuk</th><th>Lokasi Absen Masuk</th><th>Absen Keluar</th><th>Lokasi Absen Keluar</th><th>Status Absensi</th><th>Durasi Terlambat</th><th>Durasi Kerja</th><th>Aksi</th></tr></thead><tbody>
+    <SharedDataTable wrapperClassName="attendance-shared-table" dataCount={rows.length} resetKey={resetKey ?? rows.map((row) => row.id).join('|')} caption={caption} pageSizeOptions={[10, 20, 50]}>
+      <table className="attendance-table"><caption className="sr-only">{caption}</caption><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Absen Masuk</th><th>Lokasi Absen Masuk</th><th>Absen Keluar</th><th>Lokasi Absen Keluar</th><th>Status Absensi</th><th>Durasi Terlambat</th><th>Durasi Kerja</th><th>Aksi</th><th>Lampiran Kehadiran</th></tr></thead><tbody>
         {rows.length ? rows.map((row) => {
           const statusClass = getAttendanceStatusClass(row.attendance.status)
           return <tr key={row.id}>
@@ -168,14 +184,16 @@ export function AttendanceTable({ rows, onView, emptyTitle = 'Tidak ada data abs
             <td>{row.lateMinutes ? `${row.lateMinutes} menit` : '—'}</td>
             <td>{formatDuration(row.attendance.durationMinutes)}</td>
             <td><AttendanceAction row={row} onView={onView} /></td>
+            <td><AttendanceAssessmentAttachment submission={submissionsByClockIn.get(row.id)} onView={setAssessmentDetail} /></td>
           </tr>
-        }) : <EmptyState asTableRow colSpan={10} className="empty-state--table" title={emptyTitle} text={emptyText} />}
+        }) : <EmptyState asTableRow colSpan={11} className="empty-state--table" title={emptyTitle} text={emptyText} />}
       </tbody></table>
     </SharedDataTable>
+    <AttendanceAssessmentDetail submission={assessmentDetail} onClose={() => setAssessmentDetail(null)} />
   </div>
 }
 
-export function AttendancePage({ employees, orders, employeeId }: { employees: EmployeeDirectoryRecord[]; orders: IssuedPurchaseOrder[]; employeeId?: string }) {
+export function AttendancePage({ employees, orders, employeeId, assessmentSubmissions = [] }: { employees: EmployeeDirectoryRecord[]; orders: IssuedPurchaseOrder[]; employeeId?: string; assessmentSubmissions?: DriverAssessmentSubmission[] }) {
   const initialRange = useMemo(defaultRange, [])
   const [employeeType, setEmployeeType] = useState<'internal' | 'vendor'>('internal')
   const [search, setSearch] = useState(employeeId ?? '')
@@ -231,7 +249,7 @@ export function AttendancePage({ employees, orders, employeeId }: { employees: E
           <div className="attendance-date-range" aria-label="Rentang tanggal absensi"><DatePicker value={startDate} onChange={setStartDate} max={endDate} ariaLabel="Tanggal awal" /><span aria-hidden="true">–</span><DatePicker value={endDate} onChange={setEndDate} min={startDate} max={todayKey()} ariaLabel="Tanggal akhir" /></div>
         </div>
       </div>
-      <AttendanceTable rows={visibleRows} onView={detailsFor} emptyText={search || statusFilter ? 'Ubah kata kunci atau filter untuk melihat data.' : 'Tidak ada data absensi pada rentang tanggal ini.'} resetKey={`${employeeType}-${search}-${statusFilter}-${startDate}-${endDate}`} caption={`Daftar absensi karyawan ${employeeType === 'internal' ? 'internal' : 'vendor'} pada rentang ${formatDate(startDate)} sampai ${formatDate(endDate)}`} />
+      <AttendanceTable rows={visibleRows} assessmentSubmissions={assessmentSubmissions} onView={detailsFor} emptyText={search || statusFilter ? 'Ubah kata kunci atau filter untuk melihat data.' : 'Tidak ada data absensi pada rentang tanggal ini.'} resetKey={`${employeeType}-${search}-${statusFilter}-${startDate}-${endDate}`} caption={`Daftar absensi karyawan ${employeeType === 'internal' ? 'internal' : 'vendor'} pada rentang ${formatDate(startDate)} sampai ${formatDate(endDate)}`} />
     </Surface>
     <AttendanceDetailModal attendance={detail?.attendance ?? null} candidate={undefined} position={detail?.position ?? 'Posisi belum tersedia'} contract={detail?.contract ?? 'Kontrak belum tersedia'} initialEvent={detail?.attendance.checkIn ? 'checkIn' : 'checkOut'} onClose={() => setDetail(null)} />
   </main>
