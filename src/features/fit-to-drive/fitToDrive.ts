@@ -1,7 +1,7 @@
 export type ReadinessCategory = 'Layak Mengemudi' | 'Layak dengan Catatan' | 'Tidak Layak Mengemudi'
 export type NumericRule = { id: string; min: string; max: string; minInclusive: boolean; maxInclusive: boolean; category: ReadinessCategory | '' }
 export type ChoiceOption = { id: string; label: string; category: ReadinessCategory | '' }
-export type AnswerType = 'numeric' | 'choice' | 'text'
+export type AnswerType = 'numeric' | 'choice' | 'text' | 'consent'
 export type QuestionCondition = { questionId: string; equals: string } | null
 
 export type AssessmentQuestion = {
@@ -40,6 +40,11 @@ export type DriverAssessmentSubmission = {
 }
 
 export const readinessOrder: ReadinessCategory[] = ['Layak Mengemudi', 'Layak dengan Catatan', 'Tidak Layak Mengemudi']
+export const createInitialDriverAssessmentConfiguration = (version: number): DriverAssessmentConfiguration => ({
+  name: 'Driver Fit-to-Drive Assessment', enabled: false, version,
+  questions: [{ id: 'consent-truthfulness', prompt: 'Saya menyatakan bahwa data yang saya isi adalah benar dan sesuai dengan kondisi saya saat ini.', required: true, type: 'consent', numericFormat: 'decimal', unit: '', ranges: [], options: [], continuousCoverage: false, condition: null }],
+})
+
 export const createQuestion = (type: AnswerType = 'numeric'): AssessmentQuestion => ({
   id: `question-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   prompt: '', required: true, type, numericFormat: 'decimal', unit: '', condition: null, continuousCoverage: false,
@@ -85,7 +90,7 @@ export function validateQuestion(question: AssessmentQuestion, allQuestions: Ass
     if (!source || targetIndex >= currentIndex || source.type !== 'choice') errors.push('Kondisi harus merujuk ke pertanyaan pilihan yang lebih awal.')
     else if (!source.options.some((option) => option.label === question.condition?.equals)) errors.push('Nilai kondisi tidak cocok dengan opsi pertanyaan sebelumnya.')
   }
-  if (question.type === 'text') return errors
+  if (question.type === 'text' || question.type === 'consent') return errors
   if (question.type === 'choice') {
     if (question.options.length < 2) errors.push('Tambahkan sedikitnya dua opsi jawaban.')
     if (question.options.some((option) => !option.label.trim() || !option.category)) errors.push('Setiap opsi scoreable harus memiliki label dan kategori hasil.')
@@ -111,7 +116,7 @@ export function validateQuestion(question: AssessmentQuestion, allQuestions: Ass
 
 export function evaluateSubmission(questions: AssessmentQuestion[], answers: Record<string, string>): { systemResult: ReadinessCategory; details: SubmittedAnswer[]; explanation: string } | null {
   const applicableQuestions = visibleQuestions(questions, answers)
-  const details = applicableQuestions.filter((question) => question.type !== 'text' && !!answers[question.id]?.trim()).map((question) => ({
+  const details = applicableQuestions.filter((question) => (question.type === 'numeric' || question.type === 'choice') && !!answers[question.id]?.trim()).map((question) => ({
     questionId: question.id, prompt: question.prompt, answer: answers[question.id], category: categoryForAnswer(question, answers[question.id]), unit: question.unit, scoringRule: ruleForAnswer(question, answers[question.id]),
   }))
   if (!details.length || details.some((answer) => !answer.category)) return null

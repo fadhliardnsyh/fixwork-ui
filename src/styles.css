@@ -6707,6 +6707,10 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .fit-answer-unit input { min-width:0; border-radius:8px 0 0 8px; }
 .fit-answer-unit small { display:flex; align-items:center; padding:0 12px; border:1px solid #d8dfe8; border-left:0; border-radius:0 8px 8px 0; color:#718097; background:#f7f9fc; font-size:10px; }
 .fit-truth-confirm { padding:5px 0; color:#58677d; font-size:10px; }
+.fit-consent-required { align-self:center; color:#b24b40; font-size:10px; font-weight:650; }
+.fit-consent-question { display:grid; gap:8px; padding:14px 0; border-bottom:1px solid #edf0f4; }
+.fit-consent-question > span { display:flex; justify-content:space-between; align-items:center; gap:10px; color:#44536a; font-size:11px; }
+.fit-consent-question > span em { color:#b24b40; font-size:9px; font-style:normal; white-space:nowrap; }
 .fit-driver-submit { justify-content:center; min-height:43px; }
 .fit-error { margin:0; color:#b3261e; font-size:10px; }
 .fit-demo-caption { margin:0; color:#8a96a6; font-size:9px; line-height:1.5; text-align:center; }

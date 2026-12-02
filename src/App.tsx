@@ -27,6 +27,7 @@ import { scheduleTemplateSeed, type ScheduleTemplate, type ScheduleKind } from '
 import { PayrollComponentsPage } from './features/payroll/PayrollComponentsPage'
 import { MobileAppSettingsPage } from './features/settings/MobileAppSettingsPage'
 import { DriverFitToDrivePage } from './features/fit-to-drive/DriverFitToDrivePage'
+import { createInitialDriverAssessmentConfiguration } from './features/fit-to-drive/fitToDrive'
 import type { DriverAssessmentConfiguration } from './features/fit-to-drive/fitToDrive'
 import { employeeDirectorySeed } from './features/employees/employeeData'
 import type { EmployeeDirectoryRecord } from './features/employees/employeeData'
@@ -117,8 +118,8 @@ function App() {
   const [kpiPeriodPlans, setKpiPeriodPlans] = useState<KpiPeriodPlan[]>(() => createAssessmentDemoKpiPeriodPlans(performanceAssessments))
   const [performanceScoringConfiguration, setPerformanceScoringConfiguration] = useState<PerformanceScoringConfiguration>(defaultPerformanceScoringConfiguration)
   const [performanceScoringConfigurationVersions, setPerformanceScoringConfigurationVersions] = useState<PerformanceScoringConfiguration[]>([defaultPerformanceScoringConfiguration])
-  const [driverAssessmentConfiguration, setDriverAssessmentConfiguration] = useState<DriverAssessmentConfiguration>({ name: 'Driver Fit-to-Drive Assessment', enabled: false, version: 0, questions: [] })
-  const [driverAssessmentDraft, setDriverAssessmentDraft] = useState<DriverAssessmentConfiguration>({ name: 'Driver Fit-to-Drive Assessment', enabled: false, version: 1, questions: [] })
+  const [driverAssessmentConfiguration, setDriverAssessmentConfiguration] = useState<DriverAssessmentConfiguration>(() => createInitialDriverAssessmentConfiguration(0))
+  const [driverAssessmentDraft, setDriverAssessmentDraft] = useState<DriverAssessmentConfiguration>(() => createInitialDriverAssessmentConfiguration(1))
   const [questionnaireRecords, setQuestionnaireRecords] = useState<QuestionnaireRecord[]>(questionnaireDemoData)
   const [questionnaireListState, setQuestionnaireListState] = useState<QuestionnaireListState>({ search: '', typeFilter: 'Semua jenis', statusFilter: 'Semua status', page: 1, pageSize: 10 })
   const [poContextRole, setPOContextRoleState] = useState<POContextRole>(readPOContextRole)
