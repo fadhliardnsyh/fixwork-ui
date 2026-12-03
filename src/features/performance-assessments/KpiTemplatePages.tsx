@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArrowDown, ArrowUp, ChevronDown, Edit3, MoreHorizontal, Plus, Power, Search, Trash2 } from 'lucide-react'
 import { ActionPopover, Button, ConfirmationDialog, EmptyState, FormField, ProgressStepper, SelectField, Surface, TextAreaField, TextField } from '../../components/ui'
 import { SharedDataTable } from '../../components/SharedDataTable'
-import type { AssessmentCycle, KpiPeriodPlan, KpiTemplate, KpiTemplateIndicator } from './types'
+import type { AssessmentCycle, KpiPeriodPlan, KpiTemplate, KpiTemplateIndicator, KpiThreshold } from './types'
 import { cloneKpiTemplate, createKpiIndicator, createKpiTemplate, snapshotKpiTemplate, validateKpiTemplate } from './kpiTemplateData'
 
 const root = '/performa/key-performance-indicator'
@@ -68,12 +68,17 @@ function KpiIndicatorAccordionItem({ indicator, index, expanded, showErrors, can
   const fieldError = (key: 'name' | 'description' | 'unit' | 'weight') => {
     if (!showErrors) return ''
     if (key === 'name' && !indicator.name.trim()) return 'Isi nama indikator.'
-    if (key === 'description' && !indicator.description.trim()) return 'Isi definisi atau cara pengukuran.'
+    if (key === 'description' && !indicator.description.trim()) return 'Isi deskripsi indikator KPI.'
     if (key === 'unit' && unitChoice === customUnitValue && indicator.unit.trim().length > 30) return 'Unit khusus maksimal 30 karakter.'
     if (key === 'unit' && !indicator.unit.trim()) return unitChoice === customUnitValue ? 'Isi unit khusus.' : 'Pilih unit pengukuran.'
     if (key === 'weight' && (!Number.isInteger(indicator.weight) || indicator.weight <= 0 || indicator.weight > 100)) return 'Bobot harus bilangan bulat antara 1% dan 100%.'
     return ''
   }
+  const thresholds = indicator.thresholds ?? []
+  const unitLabel = indicator.unit || 'unit'
+  const addThreshold = () => onChange({ thresholds: [...thresholds, { id: `KPI-THR-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, minimum: '', maximum: '', value: '' }] })
+  const updateThreshold = (id: string, patch: Partial<KpiThreshold>) => onChange({ thresholds: thresholds.map((item) => item.id === id ? { ...item, ...patch } : item) })
+  const removeThreshold = (id: string) => onChange({ thresholds: thresholds.filter((item) => item.id !== id) })
   useEffect(() => {
     if (!expanded) return
     nameRef.current?.focus()
@@ -94,9 +99,19 @@ function KpiIndicatorAccordionItem({ indicator, index, expanded, showErrors, can
         {unitChoice === customUnitValue && <FormField className="assessment-field-wide" label="Unit khusus *"><TextField value={indicator.unit} maxLength={30} onChange={(event) => onChange({ unit: event.currentTarget.value })} placeholder="Contoh: insiden" aria-invalid={Boolean(fieldError('unit'))} aria-describedby={fieldError('unit') ? `${indicator.id}-custom-unit-error` : undefined} />{fieldError('unit') && <small className="assessment-field-error" id={`${indicator.id}-custom-unit-error`} role="alert">{fieldError('unit')}</small>}</FormField>}
         <FormField label="Arah pencapaian *"><SelectField value={indicator.direction} options={[{ value: 'Lebih tinggi lebih baik', label: 'Lebih tinggi lebih baik' }, { value: 'Lebih rendah lebih baik', label: 'Lebih rendah lebih baik' }]} onValueChange={(value) => onChange({ direction: value as KpiTemplateIndicator['direction'] })} ariaLabel={`Arah pencapaian indikator ${index + 1}`} /></FormField>
         <FormField label="Bobot internal (%) *"><TextField type="number" min="1" max="100" step="1" value={indicator.weight || ''} onChange={(event) => onChange({ weight: Number(event.currentTarget.value) })} aria-invalid={Boolean(fieldError('weight'))} aria-describedby={fieldError('weight') ? `${indicator.id}-weight-error` : undefined} />{fieldError('weight') && <small className="assessment-field-error" id={`${indicator.id}-weight-error`} role="alert">{fieldError('weight')}</small>}</FormField>
-        <FormField className="assessment-field-wide" label="Definisi atau cara pengukuran *"><TextAreaField rows={3} value={indicator.description} onChange={(event) => onChange({ description: event.currentTarget.value })} aria-invalid={Boolean(fieldError('description'))} aria-describedby={fieldError('description') ? `${indicator.id}-description-error` : undefined} />{fieldError('description') && <small className="assessment-field-error" id={`${indicator.id}-description-error`} role="alert">{fieldError('description')}</small>}</FormField>
+        <FormField className="assessment-field-wide" label="Deskripsi Indikator KPI *"><TextAreaField rows={3} value={indicator.description} onChange={(event) => onChange({ description: event.currentTarget.value })} placeholder="Jelaskan apa yang diukur oleh indikator KPI ini." aria-invalid={Boolean(fieldError('description'))} aria-describedby={fieldError('description') ? `${indicator.id}-description-error` : undefined} /><small className="po-help-text">Deskripsikan hal yang diukur oleh indikator KPI ini.</small>{fieldError('description') && <small className="assessment-field-error" id={`${indicator.id}-description-error`} role="alert">{fieldError('description')}</small>}</FormField>
         <FormField className="assessment-field-wide" label="Panduan bukti atau verifikasi (opsional)"><TextField value={indicator.evidenceGuidance} onChange={(event) => onChange({ evidenceGuidance: event.currentTarget.value })} placeholder="Contoh: laporan sumber yang perlu diperiksa" /></FormField>
       </div>
+      <section className="kpi-threshold-section" aria-labelledby={`${indicator.id}-threshold-title`}>
+        <header className="kpi-threshold-heading"><div><h3 id={`${indicator.id}-threshold-title`}>Ambang indikator</h3><p>Atur rentang {unitLabel} dan Nilai yang sesuai. Semua batas menggunakan unit pengukuran indikator.</p></div><Button variant="outline" onClick={addThreshold}><Plus size={15} />Tambah ambang</Button></header>
+        {thresholds.length ? <div className="kpi-threshold-list">{thresholds.map((threshold, thresholdIndex) => <div className="kpi-threshold-row" key={threshold.id}>
+          <FormField label={`Minimum (${unitLabel})`}><TextField type="number" step="any" value={threshold.minimum} onChange={(event) => updateThreshold(threshold.id, { minimum: event.currentTarget.value })} placeholder="0" aria-label={`Minimum ambang ${thresholdIndex + 1} (${unitLabel})`} aria-invalid={showErrors && (!threshold.minimum.trim() || !Number.isFinite(Number(threshold.minimum)) || Number(threshold.minimum) > Number(threshold.maximum))} /></FormField>
+          <FormField label={`Maksimum (${unitLabel})`}><TextField type="number" step="any" value={threshold.maximum} onChange={(event) => updateThreshold(threshold.id, { maximum: event.currentTarget.value })} placeholder="25" aria-label={`Maksimum ambang ${thresholdIndex + 1} (${unitLabel})`} aria-invalid={showErrors && (!threshold.maximum.trim() || !Number.isFinite(Number(threshold.maximum)) || Number(threshold.minimum) > Number(threshold.maximum))} /></FormField>
+          <FormField label="Nilai"><TextField type="number" step="any" value={threshold.value} onChange={(event) => updateThreshold(threshold.id, { value: event.currentTarget.value })} placeholder="Masukkan nilai" aria-label={`Nilai ambang ${thresholdIndex + 1}`} aria-invalid={showErrors && (!threshold.value.trim() || !Number.isFinite(Number(threshold.value)))} /></FormField>
+          <Button variant="ghost" className="kpi-threshold-remove" aria-label={`Hapus ambang ${thresholdIndex + 1}`} onClick={() => removeThreshold(threshold.id)}><Trash2 size={15} />Hapus</Button>
+          <small className="kpi-threshold-range-preview">{threshold.minimum || '—'} {unitLabel}–{threshold.maximum || '—'} {unitLabel}</small>
+        </div>)}</div> : <p className="kpi-threshold-empty">Belum ada ambang. Tambahkan baris untuk mengatur rentang dan Nilai.</p>}
+      </section>
       <div className="kpi-indicator-accordion-actions"><Button variant="outline" disabled={!canMoveUp} onClick={() => onMove(-1)}><ArrowUp size={15} />Naikkan</Button><Button variant="outline" disabled={!canMoveDown} onClick={() => onMove(1)}><ArrowDown size={15} />Turunkan</Button><Button variant="ghost" onClick={onRemove}><Trash2 size={15} />Hapus indikator</Button></div>
     </div>
   </article>
@@ -114,7 +129,8 @@ function KpiIndicatorReviewAccordionItem({ indicator, index, expanded, onToggle 
     </header>
     <div className="kpi-indicator-accordion-content kpi-indicator-review-content" id={sectionId} hidden={!expanded}>
       <dl className="kpi-indicator-review-details">
-        <div><dt>Definisi atau cara pengukuran</dt><dd>{indicator.description || 'Belum diisi'}</dd></div>
+        <div><dt>Deskripsi Indikator KPI</dt><dd>{indicator.description || 'Belum diisi'}</dd></div>
+        {indicator.thresholds?.length ? <div><dt>Ambang ({indicator.unit})</dt><dd>{indicator.thresholds.map((threshold) => `${threshold.minimum || '—'} ${indicator.unit}–${threshold.maximum || '—'} ${indicator.unit} → Nilai ${threshold.value || '—'}`).join(' · ')}</dd></div> : null}
         {indicator.evidenceGuidance && <div><dt>Panduan bukti atau verifikasi</dt><dd>{indicator.evidenceGuidance}</dd></div>}
       </dl>
     </div>

@@ -96,9 +96,15 @@ export const validateKpiTemplate = (template: KpiTemplate) => {
   template.indicators.forEach((item, index) => {
     const label = item.name.trim() || `Indikator ${index + 1}`
     if (!item.name.trim()) errors.push(`${label}: isi nama indikator.`)
-    if (!item.description.trim()) errors.push(`${label}: isi definisi atau cara pengukuran.`)
+    if (!item.description.trim()) errors.push(`${label}: isi deskripsi indikator KPI.`)
     if (!item.unit.trim()) errors.push(`${label}: isi unit pengukuran.`)
     if (!Number.isInteger(item.weight) || item.weight <= 0 || item.weight > 100) errors.push(`${label}: bobot harus bilangan bulat antara 1% dan 100%.`)
+    ;(item.thresholds ?? []).forEach((threshold, thresholdIndex) => {
+      const thresholdLabel = `${label}: ambang ${thresholdIndex + 1}`
+      const values = [threshold.minimum.trim(), threshold.maximum.trim(), threshold.value.trim()]
+      if (!values.every((entry) => entry !== '' && Number.isFinite(Number(entry)))) errors.push(`${thresholdLabel}: minimum, maksimum, dan Nilai harus berupa angka.`)
+      else if (Number(threshold.minimum) > Number(threshold.maximum)) errors.push(`${thresholdLabel}: minimum tidak boleh lebih besar dari maksimum.`)
+    })
   })
   const total = template.indicators.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0)
   if (template.indicators.length && total !== 100) errors.push(`Total bobot indikator harus tepat 100% (saat ini ${total}%).`)
@@ -110,7 +116,7 @@ export const snapshotKpiTemplate = (template: KpiTemplate): KpiTemplateSnapshot 
 
 export const createKpiIndicator = (): KpiTemplateIndicator => ({
   id: `KPI-IND-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: '', description: '', unit: '%',
-  direction: 'Lebih tinggi lebih baik', weight: 0, evidenceGuidance: '',
+  direction: 'Lebih tinggi lebih baik', weight: 0, evidenceGuidance: '', thresholds: [],
 })
 
 export const createKpiTemplate = (scope: KpiTemplate['scope'] = 'Individu'): KpiTemplate => ({
