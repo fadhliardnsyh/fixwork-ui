@@ -21,12 +21,13 @@ import { classifyPerformanceScore, defaultPerformanceScoringConfiguration, round
 import { getKpiIndicatorIssues, getTemplateFormWeightIssues, getTemplateReviewerWeightIssues, migrateAssessmentTemplate } from './assessmentTemplateData'
 import type { AssessmentKpiRecord } from './types'
 import { calculateAssessmentKpiAchievement, calculateAssessmentKpiScore } from './assessmentKpiData'
-import { findKpiPeriodPlan, getKpiTemplateJobFamily, loadKpiTemplatePeriodRecords, snapshotKpiTemplate } from './kpiTemplateData'
+import { findKpiPeriodPlan, getKpiTemplateJobFamily, loadKpiTemplatePeriodRecords, resolveKpiIndicatorValue, snapshotKpiTemplate } from './kpiTemplateData'
 import { reviewerKpiFormatHelp, reviewerKpiGuidance, reviewerKpiUnitLabel } from './reviewerKpiGuidance'
 import { downloadAssessmentResult } from './assessmentResultExport'
 import type { AssessmentPdfBlock } from './assessmentResultExport'
 
 const assessmentListRoute = '/performa/penilaian'
+const formatKpiMeasurement = (value: number | string, unit: string) => unit === '%' ? `${value}%` : `${value} ${unit}`
 const stepTitles = [
   { id: 'details', label: 'Informasi Penilaian & Karyawan yang Dinilai' },
   { id: 'templates', label: 'Template Penilaian dan Bobot' },
@@ -1326,7 +1327,7 @@ function KpiReviewerTaskPage({ cycle, task, onUpdate }: { cycle: AssessmentCycle
     const response = task.responses[indicator.id]
     const unit = indicator.unit.trim().toLocaleLowerCase('id-ID')
     const actual = response?.numericValue
-    return Number.isFinite(actual) && (actual as number) >= 0 && (!(unit === '%' || unit === 'persentase (%)') || (actual as number) <= 100) && (!indicator.evidenceGuidance.trim() || Boolean(response?.evidence?.trim()))
+    return Number.isFinite(actual) && (actual as number) >= 0 && (!(unit === '%' || unit === 'persentase (%)') || (actual as number) <= 100) && resolveKpiIndicatorValue(indicator, actual as number) !== undefined && (!indicator.evidenceGuidance.trim() || Boolean(response?.evidence?.trim()))
   }
   const completionCount = snapshot.indicators.filter(responseIsComplete).length
   const ratingConfig = cycle.ratingConfigurationSnapshot
@@ -1357,6 +1358,7 @@ function KpiReviewerTaskPage({ cycle, task, onUpdate }: { cycle: AssessmentCycle
       const unit = indicator.unit.trim().toLocaleLowerCase('id-ID')
       if (!Number.isFinite(actual) || (actual as number) < 0) nextErrors[`${indicator.id}-actual`] = 'Isi aktual dengan angka nol atau lebih.'
       else if ((unit === '%' || unit === 'persentase (%)') && (actual as number) > 100) nextErrors[`${indicator.id}-actual`] = 'Nilai persentase harus antara 0 dan 100.'
+      else if (resolveKpiIndicatorValue(indicator, actual as number) === undefined) nextErrors[`${indicator.id}-actual`] = indicator.valueHandling === 'threshold' ? 'Hasil pengukuran ini tidak termasuk dalam ambang indikator yang dikonfigurasi.' : 'Nilai indikator tidak valid.'
       if (indicator.evidenceGuidance.trim() && !task.responses[indicator.id]?.evidence?.trim()) nextErrors[`${indicator.id}-evidence`] = 'Tambahkan tautan atau referensi bukti sesuai panduan.'
     }
     setErrors(nextErrors)
@@ -1377,14 +1379,16 @@ function KpiReviewerTaskPage({ cycle, task, onUpdate }: { cycle: AssessmentCycle
       const indicator = snapshot.indicators.find((item) => item.id === record.indicatorId)
       const response = record.indicatorId ? task.responses[record.indicatorId] : undefined
       if (!indicator || !response || !Number.isFinite(response.numericValue)) return record
+      const indicatorValue = resolveKpiIndicatorValue(indicator, response.numericValue!)
+      if (indicatorValue === undefined) return record
       const comment = response.text?.trim() ?? ''
       const verificationNote = verified ? comment || `Aktual dan bukti ditinjau oleh ${employeeName(task.reviewerId)}.` : undefined
       return {
         ...record,
-        actualValue: response.numericValue,
+        actualValue: indicatorValue,
         evidence: response.evidence?.trim() ?? '',
         verificationStatus: verified ? 'Terverifikasi' as const : 'Menunggu verifikasi' as const,
-        verifiedActualValue: verified ? response.numericValue : undefined,
+        verifiedActualValue: verified ? indicatorValue : undefined,
         verifier: verified ? employeeName(task.reviewerId) : undefined,
         verificationTimestamp: verified ? submittedAt : undefined,
         verificationTaskId: verified ? task.id : undefined,
@@ -1432,21 +1436,24 @@ function KpiReviewerTaskPage({ cycle, task, onUpdate }: { cycle: AssessmentCycle
       const guidance = reviewerKpiGuidance[indicator.id] ?? { name: indicator.name, definition: indicator.description, calculation: indicator.description, evidence: indicator.evidenceGuidance || 'Lampirkan laporan atau sumber sistem yang dapat memverifikasi nilai.', example: 'Gunakan data aktual yang tercatat selama periode penilaian.' }
       const unitLabel = reviewerKpiUnitLabel(indicator.unit)
       const response = task.responses[indicator.id] ?? {}
-      const preview = canPreviewScore && Number.isFinite(response.numericValue) && record?.targetValue !== undefined
-        ? calculateAssessmentKpiAchievement(response.numericValue, record.targetValue, indicator.direction, ratingConfig!)
+      const indicatorValue = Number.isFinite(response.numericValue) ? resolveKpiIndicatorValue(indicator, response.numericValue!) : undefined
+      const preview = canPreviewScore && indicatorValue !== undefined && record?.targetValue !== undefined
+        ? calculateAssessmentKpiAchievement(indicatorValue, record.targetValue, indicator.direction, ratingConfig!)
         : null
       const evidenceHref = response.evidence ? safeEvidenceUrl(response.evidence.trim()) : undefined
       const requiredEvidence = Boolean(indicator.evidenceGuidance.trim())
       return <article className="assessment-kpi-reviewer-indicator" key={indicator.id}>
         <header><div><span>Indikator {index + 1}</span><h2>{guidance.name}</h2><p>{guidance.definition}</p><p className="assessment-kpi-reviewer-calculation"><strong>Cara menghitung:</strong> {guidance.calculation}</p></div><div className="assessment-kpi-reviewer-indicator-meta"><strong>{indicator.weight}% <span>Bobot indikator</span></strong><small>{unitLabel}</small></div></header>
         <div className="assessment-kpi-reviewer-readonly"><div><span>Target periode (tetap)</span><strong>{record?.targetValue ?? 'Target tidak tersedia'} {record?.unit ?? indicator.unit}</strong></div><div><span>Arah pencapaian</span><strong>{indicator.direction === 'Lebih tinggi lebih baik' ? 'Semakin tinggi semakin baik' : 'Semakin rendah semakin baik'}</strong></div></div>
+        {indicator.valueHandling === 'threshold' && <div className="assessment-kpi-threshold-ranges"><strong>Ambang indikator</strong><ul>{(indicator.thresholds ?? []).map((threshold) => <li key={threshold.id}>{formatKpiMeasurement(threshold.minimum, indicator.unit)}–{formatKpiMeasurement(threshold.maximum, indicator.unit)} <span>→ Nilai {threshold.value}</span></li>)}</ul></div>}
         <p className="assessment-kpi-reviewer-guidance"><strong>Sumber bukti yang dapat digunakan:</strong> {guidance.evidence}</p>
         {!record && <div className="assessment-validation" role="alert">Target indikator ini tidak ditemukan pada snapshot rencana KPI.</div>}
         <div className="assessment-kpi-reviewer-fields">
-          <FormField label={`Hasil aktual periode ini (${unitLabel}) *`}>
+          <FormField label={`${indicator.valueHandling === 'threshold' ? 'Hasil pengukuran' : 'Nilai indikator'} periode ini (${unitLabel}) *`}>
             <TextField type="number" min="0" max={indicator.unit === '%' ? 100 : undefined} step="any" value={response.numericValue ?? ''} onChange={(event) => updateResponse(indicator.id, { numericValue: event.currentTarget.value === '' ? undefined : Number(event.currentTarget.value) })} disabled={readOnly} aria-invalid={Boolean(errors[`${indicator.id}-actual`])} aria-describedby={errors[`${indicator.id}-actual`] ? `${indicator.id}-actual-error` : undefined} placeholder={`Masukkan aktual dalam ${indicator.unit}`} />
             {errors[`${indicator.id}-actual`] && <small id={`${indicator.id}-actual-error`} className="assessment-field-error" role="alert">{errors[`${indicator.id}-actual`]}</small>}
-            <small className="po-help-text">{reviewerKpiFormatHelp(indicator.unit)} Contoh: {guidance.example}</small>
+            <small className="po-help-text">{indicator.valueHandling === 'threshold' ? 'Nilai indikator ditentukan dari rentang ambang yang cocok.' : 'Angka yang dimasukkan menjadi nilai indikator apa adanya.'} {reviewerKpiFormatHelp(indicator.unit)} Contoh: {guidance.example}</small>
+            {indicator.valueHandling === 'threshold' && <small className="assessment-kpi-threshold-result" role="status">Nilai indikator hasil pemetaan: {indicatorValue !== undefined ? formatKpiMeasurement(indicatorValue, indicator.unit) : 'Belum ada rentang yang cocok'}</small>}
           </FormField>
           <FormField label={`Sumber data atau bukti${requiredEvidence ? ' *' : ''}`}>
             <TextField value={response.evidence ?? ''} onChange={(event) => updateResponse(indicator.id, { evidence: event.currentTarget.value })} disabled={readOnly} aria-invalid={Boolean(errors[`${indicator.id}-evidence`])} aria-describedby={errors[`${indicator.id}-evidence`] ? `${indicator.id}-evidence-error` : undefined} placeholder="Tempel tautan laporan atau tulis nama sumber data" />
@@ -1462,7 +1469,7 @@ function KpiReviewerTaskPage({ cycle, task, onUpdate }: { cycle: AssessmentCycle
       </article>
     })}
     {stage === 'review' && <section className="assessment-kpi-reviewer-review" aria-labelledby="kpi-review-confirm-title"><h2 id="kpi-review-confirm-title">Tinjau hasil sebelum dikirim</h2><p>Pastikan aktual dan bukti untuk setiap indikator sudah benar. Target, bobot, template, dan periode tetap mengikuti snapshot penilaian.</p>
-      {snapshot.indicators.map((indicator) => { const response = task.responses[indicator.id] ?? {}; const evidenceHref = response.evidence ? safeEvidenceUrl(response.evidence.trim()) : undefined; const guidance = reviewerKpiGuidance[indicator.id]; return <article key={indicator.id}><div><strong>{guidance?.name ?? indicator.name}</strong><small>Target {recordFor(indicator.id)?.targetValue ?? '—'} {indicator.unit} · bobot {indicator.weight}%</small></div><div><strong>Aktual {response.numericValue} {indicator.unit}</strong>{response.evidence && (evidenceHref ? <a href={evidenceHref} target="_blank" rel="noreferrer">Lihat bukti</a> : <span>{response.evidence}</span>)}{response.text?.trim() && <small>{response.text}</small>}</div></article> })}
+      {snapshot.indicators.map((indicator) => { const response = task.responses[indicator.id] ?? {}; const evidenceHref = response.evidence ? safeEvidenceUrl(response.evidence.trim()) : undefined; const guidance = reviewerKpiGuidance[indicator.id]; const indicatorValue = Number.isFinite(response.numericValue) ? resolveKpiIndicatorValue(indicator, response.numericValue!) : undefined; return <article key={indicator.id}><div><strong>{guidance?.name ?? indicator.name}</strong><small>Target {recordFor(indicator.id)?.targetValue ?? '—'} {indicator.unit} · bobot {indicator.weight}%</small></div><div><strong>{indicator.valueHandling === 'threshold' ? `Pengukuran ${formatKpiMeasurement(response.numericValue ?? '—', indicator.unit)} · nilai indikator ${indicatorValue !== undefined ? formatKpiMeasurement(indicatorValue, indicator.unit) : 'Belum ada rentang yang cocok'}` : `Nilai indikator ${indicatorValue !== undefined ? formatKpiMeasurement(indicatorValue, indicator.unit) : '—'}`}</strong>{response.evidence && (evidenceHref ? <a href={evidenceHref} target="_blank" rel="noreferrer">Lihat bukti</a> : <span>{response.evidence}</span>)}{response.text?.trim() && <small>{response.text}</small>}</div></article> })}
     </section>}
     {stage === 'complete' && <Surface className="assessment-kpi-reviewer-success" role="status"><CircleCheck size={30} /><div><h2>{task.status === 'Terverifikasi' ? 'Hasil KPI terkirim dan terverifikasi' : 'Hasil KPI berhasil dikirim'}</h2><p>{task.status === 'Terverifikasi' ? `Aktual dan bukti tersimpan sebagai hasil terverifikasi oleh ${employeeName(task.reviewerId)} pada ${updatedAtLabel(task.submittedAt)}. HR dapat melanjutkan proses peninjauan kontrak.` : 'Aktual tersimpan dan menunggu verifikasi yang berwenang. Hasil akhir akan dihitung setelah verifikasi.'}</p><p>Respons ini tidak menampilkan atau merilis hasil keseluruhan penilaian.</p></div></Surface>}
     {saveNotice && stage !== 'complete' && <p className="assessment-save-notice" role="status">{saveNotice}</p>}

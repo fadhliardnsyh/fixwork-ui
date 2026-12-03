@@ -99,11 +99,25 @@ export const validateKpiTemplate = (template: KpiTemplate) => {
     if (!item.description.trim()) errors.push(`${label}: isi deskripsi indikator KPI.`)
     if (!item.unit.trim()) errors.push(`${label}: isi unit pengukuran.`)
     if (!Number.isInteger(item.weight) || item.weight <= 0 || item.weight > 100) errors.push(`${label}: bobot harus bilangan bulat antara 1% dan 100%.`)
-    ;(item.thresholds ?? []).forEach((threshold, thresholdIndex) => {
+    const thresholds = item.valueHandling === 'threshold' ? item.thresholds ?? [] : []
+    if (item.valueHandling === 'threshold' && !thresholds.length) errors.push(`${label}: tambahkan minimal satu ambang indikator.`)
+    thresholds.forEach((threshold, thresholdIndex) => {
       const thresholdLabel = `${label}: ambang ${thresholdIndex + 1}`
       const values = [threshold.minimum.trim(), threshold.maximum.trim(), threshold.value.trim()]
       if (!values.every((entry) => entry !== '' && Number.isFinite(Number(entry)))) errors.push(`${thresholdLabel}: minimum, maksimum, dan Nilai harus berupa angka.`)
       else if (Number(threshold.minimum) > Number(threshold.maximum)) errors.push(`${thresholdLabel}: minimum tidak boleh lebih besar dari maksimum.`)
+    })
+    thresholds.forEach((threshold, thresholdIndex) => {
+      if (!threshold.minimum.trim() || !threshold.maximum.trim()) return
+      const minimum = Number(threshold.minimum)
+      const maximum = Number(threshold.maximum)
+      if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum > maximum) return
+      const overlaps = thresholds.slice(thresholdIndex + 1).some((other) => {
+        const otherMinimum = Number(other.minimum)
+        const otherMaximum = Number(other.maximum)
+        return Number.isFinite(otherMinimum) && Number.isFinite(otherMaximum) && otherMinimum <= otherMaximum && minimum <= otherMaximum && maximum >= otherMinimum
+      })
+      if (overlaps) errors.push(`${label}: rentang ambang tidak boleh saling tumpang tindih.`)
     })
   })
   const total = template.indicators.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0)
@@ -116,8 +130,20 @@ export const snapshotKpiTemplate = (template: KpiTemplate): KpiTemplateSnapshot 
 
 export const createKpiIndicator = (): KpiTemplateIndicator => ({
   id: `KPI-IND-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: '', description: '', unit: '%',
-  direction: 'Lebih tinggi lebih baik', weight: 0, evidenceGuidance: '', thresholds: [],
+  direction: 'Lebih tinggi lebih baik', weight: 0, evidenceGuidance: '', valueHandling: 'direct', thresholds: [],
 })
+
+export const resolveKpiIndicatorValue = (indicator: Pick<KpiTemplateIndicator, 'valueHandling' | 'thresholds'>, enteredValue: number): number | undefined => {
+  if (!Number.isFinite(enteredValue)) return undefined
+  if (indicator.valueHandling !== 'threshold') return enteredValue
+  const match = (indicator.thresholds ?? []).find((threshold) => {
+    const minimum = Number(threshold.minimum)
+    const maximum = Number(threshold.maximum)
+    return Number.isFinite(minimum) && Number.isFinite(maximum) && minimum <= maximum && enteredValue >= minimum && enteredValue <= maximum
+  })
+  if (!match || !match.value.trim() || !Number.isFinite(Number(match.value))) return undefined
+  return Number(match.value)
+}
 
 export const createKpiTemplate = (scope: KpiTemplate['scope'] = 'Individu'): KpiTemplate => ({
   id: `KPI-TPL-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`, name: '', description: '', scope,

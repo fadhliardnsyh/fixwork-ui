@@ -4481,7 +4481,13 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .kpi-threshold-row .form-field{min-width:0}
 .kpi-threshold-remove{min-height:38px}
 .kpi-threshold-range-preview{grid-column:1/-1;color:#718097;font-size:11px}
+.kpi-threshold-row-error{grid-column:1/-1;margin:0}
 .kpi-threshold-empty{margin:0;padding:12px;border:1px dashed #d7dfeb;border-radius:8px;background:#fff}
+.assessment-kpi-threshold-ranges{display:grid;gap:6px;padding:11px 13px;border:1px solid #e1e7ef;border-radius:8px;background:#f8fafd;color:#526178;font-size:12px}
+.assessment-kpi-threshold-ranges ul{display:grid;gap:4px;margin:0;padding-left:18px}
+.assessment-kpi-threshold-ranges li{line-height:1.5}
+.assessment-kpi-threshold-ranges li span{color:#43536a;font-weight:600}
+.assessment-kpi-threshold-result{display:block;margin-top:5px;color:#43536a;font-size:12px;font-weight:600}
 .kpi-template-version-note{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid #e3eaf3;border-radius:9px;background:#f8fafd;color:#67788f;font-size:12px;line-height:1.5}
 .kpi-template-version-note strong{flex:none;color:#40536e}
 .kpi-cycle-template-section{min-width:0}
