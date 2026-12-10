@@ -6464,6 +6464,22 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .schedule-grid tbody tr:hover td,.schedule-grid tbody tr:hover .schedule-sticky-col { background-color:#fbfdff; }
 .schedule-grid tbody tr:last-child th,.schedule-grid tbody tr:last-child td { border-bottom:0; }
 .schedule-cell-stack { display:grid; min-width:0; gap:6px; }
+.schedule-cell-overflow { justify-self:start; padding:2px 4px; border:0; color:#16469a; background:transparent; font:inherit; font-size:10px; font-weight:650; cursor:pointer; }
+.schedule-template-eligibility { display:block; margin-top:4px; color:#8793a5; font-size:10px; font-weight:400; line-height:1.4; }
+.schedule-department-field { display:grid; align-content:start; gap:8px; }
+.schedule-department-field > p { margin:0; color:#7c899c; font-size:11px; line-height:1.45; }
+.schedule-department-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; padding:12px; border:1px solid #e3e8ef; border-radius:9px; background:#fbfcfe; }
+.schedule-inline-warning { margin:0; color:#8a6b2b; font-size:11px; line-height:1.5; }
+.schedule-flex-dates-note { grid-column:1/-1; margin:0; color:#66758c; font-size:11px; }
+.schedule-assignment-employee-list { display:grid; max-height:260px; gap:9px; overflow:auto; margin:10px 0 16px; padding:12px; border:1px solid #e3e8ef; border-radius:9px; background:#fbfcfe; }
+.schedule-assignment-template { max-width:520px; }
+.schedule-assignment-dates input[type="date"],.schedule-workdate-row input[type="date"] { min-height:40px; padding:8px 10px; border:1px solid #d8dfe8; border-radius:8px; color:#34435a; background:#fff; font:inherit; font-size:12px; }
+.schedule-assignment-workdates-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 10px; }
+.schedule-assignment-workdates-heading h3 { margin:0; color:#34435a; font-size:13px; }
+.schedule-assignment-workdates-heading p { margin:4px 0 0; color:#7c899c; font-size:11px; }
+.schedule-assignment-workdates { display:grid; gap:8px; }
+.schedule-workdate-row { display:grid; grid-template-columns:minmax(130px,1fr) minmax(180px,1fr) 32px; align-items:center; gap:12px; padding:9px 10px; border:1px solid #e7ebf1; border-radius:8px; color:#536178; font-size:11px; }
+.schedule-assignment-errors { display:grid; gap:5px; margin:0; padding:12px 12px 12px 30px; border:1px solid #f0c4bf; border-radius:8px; color:#a83731; background:#fff8f7; font-size:11px; }
 .schedule-cell-card { display:grid; min-width:0; min-height:58px; box-sizing:border-box; align-content:center; gap:4px; padding:8px 9px; border-radius:6px; color:var(--schedule-card-text); background:var(--schedule-card-color); text-align:left; }
 .schedule-cell-card strong { min-width:0; overflow-wrap:anywhere; font-size:12px; font-weight:650; line-height:1.35; white-space:normal; }
 .schedule-cell-card span { min-width:0; overflow-wrap:anywhere; font-size:12px; font-variant-numeric:tabular-nums; line-height:1.35; white-space:normal; }
@@ -6785,3 +6801,4 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 @media(max-width:900px) { .schedule-toolbar-actions { width:100%; margin-left:0; justify-content:flex-end; }.schedule-grid .schedule-sticky-col { width:290px; min-width:290px; max-width:290px; }.schedule-employee { grid-template-columns:34px minmax(70px,1fr) auto; }.schedule-type { max-width:95px; } }
 @media(max-width:650px) { .schedule-heading { align-items:flex-start; flex-direction:column; }.schedule-heading .page-heading h1,.schedule-template-heading h1 { font-size:25px; }.schedule-toolbar { align-items:stretch; }.schedule-toolbar:not(.template-toolbar) > .schedule-search { flex-basis:auto; width:100%; max-width:100%; }.schedule-search { width:100%; }.schedule-range-area-filters { align-items:stretch; flex-direction:column; width:100%; gap:8px; }.schedule-date-control { flex-basis:auto; width:100%; }.schedule-area-filter { flex-basis:auto; width:100%; min-width:0; max-width:none; }.schedule-toolbar-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }.schedule-toolbar-actions .ui-button:last-child { grid-column:1/-1; }.template-toolbar { align-items:stretch; }.template-toolbar .schedule-search { width:100%; }.template-toolbar > .ui-button { justify-content:center; }.schedule-form-card { padding:14px; }.schedule-form-grid,.schedule-assignment-list { grid-template-columns:minmax(0,1fr); }.schedule-rest-field { max-width:none; }.schedule-assignment-heading { align-items:flex-start; }.schedule-editor-actions { position:sticky; bottom:0; padding:10px; margin:0 -10px; border-top:1px solid #e8edf2; background:#fff; } }
 @media(max-width:650px) { .office-hours-form-grid { grid-template-columns:minmax(0,1fr); gap:16px; }.office-hours-form-grid .schedule-field { grid-column:1; }.office-hours-editor-actions .ui-button { min-width:0; flex:1; } }
+@media(max-width:650px) { .schedule-department-options { grid-template-columns:1fr; }.schedule-assignment-workdates-heading { align-items:flex-start; flex-direction:column; }.schedule-workdate-row { grid-template-columns:minmax(0,1fr) 32px; gap:6px 10px; }.schedule-workdate-row > span { grid-column:1/-1; }.schedule-workdate-row > .ui-button { grid-column:2; grid-row:1; }.schedule-assignment-workdates-heading .ui-button { width:100%; justify-content:center; } }
