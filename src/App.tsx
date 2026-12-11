@@ -23,7 +23,7 @@ import { ExecutiveAnalyticsPage } from './features/analytics/ExecutiveAnalyticsP
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { AttendancePage } from './features/attendance/AttendancePage'
 import { SchedulePage, ScheduleTemplateListPage, ScheduleTemplateEditorPage } from './features/schedule/SchedulePages'
-import { scheduleTemplateSeed, type FlexibleScheduleAssignment, type ScheduleTemplate, type ScheduleKind } from './features/schedule/scheduleData'
+import { flexibleScheduleAssignmentSeed, scheduleCategorySeed, scheduleTemplateSeed, type FlexibleScheduleAssignment, type ScheduleTemplate, type ScheduleKind } from './features/schedule/scheduleData'
 import { PayrollComponentsPage } from './features/payroll/PayrollComponentsPage'
 import { MobileAppSettingsPage } from './features/settings/MobileAppSettingsPage'
 import { DriverFitToDrivePage } from './features/fit-to-drive/DriverFitToDrivePage'
@@ -111,8 +111,8 @@ function App() {
   const [issuedOrders, setIssuedOrders] = useState<IssuedPurchaseOrder[]>(issuedPurchaseOrderSeed)
   const [employeeDirectory, setEmployeeDirectory] = useState<EmployeeDirectoryRecord[]>(employeeDirectorySeed)
   const [scheduleTemplates, setScheduleTemplates] = useState<ScheduleTemplate[]>(scheduleTemplateSeed)
-  const [flexibleScheduleAssignments, setFlexibleScheduleAssignments] = useState<FlexibleScheduleAssignment[]>([])
-  const [employeeScheduleTemplateIds, setEmployeeScheduleTemplateIds] = useState<Record<string, string>>(() => Object.fromEntries(scheduleTemplateSeed.filter((template) => template.kind !== 'Jadwal Fleksibel').flatMap((template) => template.employeeIds.map((employeeId) => [employeeId, template.id]))))
+  const [flexibleScheduleAssignments, setFlexibleScheduleAssignments] = useState<FlexibleScheduleAssignment[]>(flexibleScheduleAssignmentSeed)
+  const [employeeScheduleCategories, setEmployeeScheduleCategories] = useState<Record<string, ScheduleKind>>(scheduleCategorySeed)
   const [employeeUpdateRequests, setEmployeeUpdateRequests] = useState<EmployeeUpdateRequestDemo[]>(() => createEmployeeUpdateRequestFixtures(employeeDirectorySeed))
   const [performanceForms, setPerformanceForms] = useState<PerformanceFormTemplate[]>(initialAssessmentForms)
   const [assessmentTemplates, setAssessmentTemplates] = useState<AssessmentTemplate[]>(() => createAssessmentTemplateDemoData(initialAssessmentForms))
@@ -127,9 +127,12 @@ function App() {
   const [questionnaireListState, setQuestionnaireListState] = useState<QuestionnaireListState>({ search: '', typeFilter: 'Semua jenis', statusFilter: 'Semua status', page: 1, pageSize: 10 })
   const [poContextRole, setPOContextRoleState] = useState<POContextRole>(readPOContextRole)
   const setPOContextRole = (role: POContextRole) => { window.sessionStorage.setItem(poRoleContextKey, role); setPOContextRoleState(role) }
-  const updateEmployeeScheduleQualification = (employeeId: string, templateId: string) => {
-    setEmployeeScheduleTemplateIds((current) => { const next = { ...current }; if (templateId) next[employeeId] = templateId; else delete next[employeeId]; return next })
-    setScheduleTemplates((current) => current.map((template) => template.kind === 'Jadwal Fleksibel' ? template : ({ ...template, employeeIds: template.id === templateId ? [...new Set([...template.employeeIds, employeeId])] : template.employeeIds.filter((id) => id !== employeeId) })))
+  const updateEmployeeScheduleQualification = (employeeId: string, category: ScheduleKind | '') => {
+    setEmployeeScheduleCategories((current) => { const next = { ...current }; if (category) next[employeeId] = category; else delete next[employeeId]; return next })
+    setScheduleTemplates((current) => {
+      const targetTemplateId = category && category !== 'Jadwal Fleksibel' ? current.find((template) => template.kind === category && template.status === 'Aktif')?.id : undefined
+      return current.map((template) => template.kind === 'Jadwal Fleksibel' ? template : ({ ...template, employeeIds: template.id === targetTemplateId ? [...new Set([...template.employeeIds, employeeId])] : template.employeeIds.filter((id) => id !== employeeId) }))
+    })
   }
   const updateQuestionnaire = (record: QuestionnaireRecord) => setQuestionnaireRecords((current) => current.map((item) => item.id === record.id ? record : item))
   const changeQuestionnaireStatus = (record: QuestionnaireRecord, status: QuestionnaireStatus) => {
@@ -407,15 +410,15 @@ function App() {
         : path === pemutakhiranDataRoute
           ? <EmployeeDataUpdatePage employees={employeeDirectory} requests={employeeUpdateRequests} createdRequestId={params.get('created')} onNavigate={goTo} onCancelRequest={(requestId) => setEmployeeUpdateRequests((current) => current.map((request) => request.id === requestId && request.status === 'Belum diselesaikan' ? { ...request, status: 'Dibatalkan' } : request))} />
         : path === '/hr-core/jadwal-kerja'
-          ? <SchedulePage employees={employeeDirectory} templates={scheduleTemplates} assignments={flexibleScheduleAssignments} employeeScheduleTemplateIds={employeeScheduleTemplateIds} onSaveAssignment={(assignment) => setFlexibleScheduleAssignments((current) => current.some((item) => item.id === assignment.id) ? current.map((item) => item.id === assignment.id ? assignment : item) : [...current, assignment])} onNavigate={goTo} />
+          ? <SchedulePage employees={employeeDirectory} templates={scheduleTemplates} assignments={flexibleScheduleAssignments} employeeScheduleCategories={employeeScheduleCategories} onSaveAssignment={(assignment) => setFlexibleScheduleAssignments((current) => current.some((item) => item.id === assignment.id) ? current.map((item) => item.id === assignment.id ? assignment : item) : [...current, assignment])} onNavigate={goTo} />
         : scheduleTemplatesRoute
-          ? <ScheduleTemplateListPage templates={scheduleTemplates} employees={employeeDirectory} assignments={flexibleScheduleAssignments} employeeScheduleTemplateIds={employeeScheduleTemplateIds} onNavigate={goTo} initialKind={(params.get('kind') as ScheduleKind | null) ?? 'Office Hours'} />
+          ? <ScheduleTemplateListPage templates={scheduleTemplates} employees={employeeDirectory} assignments={flexibleScheduleAssignments} employeeScheduleCategories={employeeScheduleCategories} onNavigate={goTo} initialKind={(params.get('kind') as ScheduleKind | null) ?? 'Office Hours'} />
         : scheduleEditorRoute
           ? <ScheduleTemplateEditorPage key={scheduleEditorId} template={scheduleEditorTemplate} kind={params.get('kind') as ScheduleKind | undefined} initialEmployeeId={params.get('employeeId') ?? undefined} onCancel={() => goTo(`/hr-core/jadwal-kerja/templates?kind=${encodeURIComponent(params.get('kind') ?? scheduleEditorTemplate?.kind ?? 'Office Hours')}`)} onSave={(template) => { setScheduleTemplates((current) => { const transferredIds = new Set(template.employeeIds); const withoutTransferred = current.map((item) => item.id === template.id ? item : { ...item, employeeIds: item.employeeIds.filter((id) => !transferredIds.has(id)) }); return withoutTransferred.some((item) => item.id === template.id) ? withoutTransferred.map((item) => item.id === template.id ? template : item) : [template, ...withoutTransferred] }); goTo(`/hr-core/jadwal-kerja/templates?kind=${encodeURIComponent(template.kind)}`) }} />
         : path === '/hr-core/absensi'
           ? <AttendancePage employees={employeeDirectory} orders={issuedOrders} employeeId={params.get('employeeId') ?? undefined} />
         : path === '/konfigurasi-perusahaan/struktur-organisasi'
-          ? <OrganizationStructurePage employees={employeeDirectory} templates={scheduleTemplates} employeeScheduleTemplateIds={employeeScheduleTemplateIds} onQualificationChange={updateEmployeeScheduleQualification} />
+          ? <OrganizationStructurePage employees={employeeDirectory} employeeScheduleCategories={employeeScheduleCategories} onQualificationChange={updateEmployeeScheduleQualification} />
         : driverFitToDriveRoute
           ? <DriverFitToDrivePage configuration={driverAssessmentConfiguration} draftConfiguration={driverAssessmentDraft} view={driverFitToDriveView} onNavigate={(view) => goTo(`/pengaturan/kehadiran${view === 'config' ? '' : `?view=${view}`}`)} onSaveDraftConfiguration={setDriverAssessmentDraft} onActivateConfiguration={(next) => { setDriverAssessmentConfiguration(next); setDriverAssessmentDraft(next) }} onDisableConfiguration={() => { setDriverAssessmentConfiguration((current) => ({ ...current, enabled: false })); setDriverAssessmentDraft((current) => ({ ...current, enabled: false })) }} />
         : path === '/pengaturan/mobile-app'
