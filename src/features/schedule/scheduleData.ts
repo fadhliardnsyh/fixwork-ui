@@ -9,7 +9,7 @@ export const scheduleTemplateSeed: ScheduleTemplate[] = [
   { id: 'flex-demo', kind: 'Jadwal Fleksibel', name: 'Fleksibel Tim Produk', color: '#7257c8', effectiveDate: '2026-11-16', workdays: [], status: 'Nonaktif', employeeIds: [], minimumRest: '' },
 ]
 
-const assignmentRangesOverlap = (left: FlexibleScheduleAssignment, right: FlexibleScheduleAssignment) => (!left.endDate || right.startDate <= left.endDate) && (!right.endDate || left.startDate <= right.endDate)
+const assignedDateOverlaps = (left: FlexibleScheduleAssignment, right: FlexibleScheduleAssignment) => left.workDates.some((date) => right.workDates.includes(date) && date >= right.startDate && (!right.endDate || date <= right.endDate))
 
 export function validateFlexibleScheduleAssignment(input: FlexibleScheduleAssignment, templates: ScheduleTemplate[], assignments: FlexibleScheduleAssignment[], employees: Array<{ id: string; employmentStatus?: 'Aktif' | 'Nonaktif' }>, eligibleEmployeeIds: string[], editingAssignmentId?: string): string[] {
   const template = templates.find((item) => item.id === input.templateId)
@@ -33,8 +33,8 @@ export function validateFlexibleScheduleAssignment(input: FlexibleScheduleAssign
   if (selectedEmployees.some((employee) => employee?.employmentStatus === 'Nonaktif')) errors.push('Jadwal hanya dapat ditugaskan kepada karyawan berstatus aktif.')
   if (selectedEmployees.some((employee) => employee && !eligibleEmployeeIds.includes(employee.id))) errors.push('Template belum dipilih pada kualifikasi Jadwal Jam Kerja karyawan yang dipilih.')
 
-  const existingFlexible = assignments.filter((assignment) => assignment.id !== editingAssignmentId && assignment.employeeIds.some((id) => input.employeeIds.includes(id)) && templates.some((item) => item.id === assignment.templateId && item.kind === 'Jadwal Fleksibel' && item.status === 'Aktif') && assignmentRangesOverlap(input, assignment))
-  const existingScheduleTemplates = templates.filter((item) => item.id !== template?.id && item.kind !== 'Jadwal Fleksibel' && item.status === 'Aktif' && item.employeeIds.some((id) => input.employeeIds.includes(id)) && (!input.endDate || input.endDate >= item.effectiveDate))
+  const existingFlexible = assignments.filter((assignment) => assignment.id !== editingAssignmentId && assignment.employeeIds.some((id) => input.employeeIds.includes(id)) && templates.some((item) => item.id === assignment.templateId && item.kind === 'Jadwal Fleksibel' && item.status === 'Aktif') && assignedDateOverlaps(input, assignment))
+  const existingScheduleTemplates = templates.filter((item) => item.id !== template?.id && item.kind !== 'Jadwal Fleksibel' && item.status === 'Aktif' && item.employeeIds.some((id) => input.employeeIds.includes(id)) && input.workDates.some((date) => date >= item.effectiveDate && item.workdays.includes(new Date(`${date}T00:00:00.000Z`).getUTCDay())))
   if (existingFlexible.length || existingScheduleTemplates.length) errors.push('Karyawan yang dipilih sudah memiliki kategori jadwal aktif pada rentang tersebut. Akhiri atau ubah jadwal lama sebelum melanjutkan.')
   return [...new Set(errors)]
 }
