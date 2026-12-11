@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AlertTriangle, ArrowRight, Cake, CheckCheck, ChevronLeft, ChevronRight, Clock3, FileClock, MoreHorizontal, Pencil, Search, UserRoundX, UsersRound } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Cake, CalendarDays, CheckCheck, ChevronLeft, ChevronRight, Clock3, FileClock, MoreHorizontal, Pencil, Search, UserRoundX, UsersRound } from 'lucide-react'
 import { ActionPopover, Button, DialogModal, EmptyState, SegmentedTabs, SelectField, Surface, TextField } from '../../components/ui'
 import type { ActionPopoverItem, SelectOption } from '../../components/ui'
-import { SharedDataTable } from '../../components/SharedDataTable'
 import { getIssuedPOId } from '../purchase-orders/issuedPurchaseOrders'
 import type { IssuedPurchaseOrder, POContextRole } from '../purchase-orders/issuedPurchaseOrders'
 import type { Candidate } from '../candidates/types'
@@ -11,6 +10,8 @@ import type { AssessmentCycle, AssessmentTask } from '../performance-assessments
 import { taskIsComplete } from '../performance-assessments/assessmentData'
 import type { EmployeeDirectoryRecord } from '../employees/employeeData'
 import { EmployeeIdentityCell } from '../employees/EmployeeMiniProfile'
+import { createInternalAttendance } from '../attendance/AttendancePage'
+import { getAttendanceStatusClass } from '../purchase-orders/attendancePresentation'
 import { getNationalHolidaysForDate, hasNationalHolidayYear } from './nationalHolidays'
 
 type DashboardPageProps = { employees: EmployeeDirectoryRecord[]; candidates: Candidate[]; assessments: AssessmentCycle[]; purchaseOrders: IssuedPurchaseOrder[]; actorName: string; actorId?: string; poRole: POContextRole; onNavigate: (path: string) => void; onViewEmployee: (employeeId: string) => void }
@@ -20,6 +21,7 @@ type TodoFilter = 'all' | TodoType
 type TodoItem = { id: string; type: TodoType; title: string; person: string; detail: string; dueDate?: string; contextDate?: string; status?: string; route: string; action: string }
 type CalendarSchedule = { date: string; title: string; time?: string }
 const TODO_PAGE_SIZE = 5
+const CONTRACT_MONITOR_PAGE_SIZE = 5
 
 const parseDate = (value: string) => new Date(`${value}T12:00:00`)
 const formatDate = (value: string | null, options: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }) => value ? parseDate(value).toLocaleDateString('id-ID', options) : '—'
@@ -93,6 +95,75 @@ function DashboardCalendar({ employees }: { employees: EmployeeDirectoryRecord[]
   </Surface>
 }
 
+type DashboardEventType = 'Cuti' | 'Izin' | 'Kunjungan'
+type DashboardCalendarEvent = { date: string; employeeId: string; employeeName: string; type: DashboardEventType }
+const dashboardEventLabel = (type: DashboardEventType) => type === 'Kunjungan' ? 'Visit' : type
+const dashboardEventTypes: DashboardEventType[] = ['Cuti', 'Izin', 'Kunjungan']
+
+function DashboardEventDateDetails({ date, events, employees, onClose }: { date: Date; events: DashboardCalendarEvent[]; employees: EmployeeDirectoryRecord[]; onClose: () => void }) {
+  const selectedDate = dateKey(date)
+  const dayEvents = events.filter((event) => event.date === selectedDate)
+  const employeesById = new Map(employees.map((employee) => [employee.id, employee]))
+  const dayEmployeeEvents = dayEvents.flatMap((event) => {
+    const employee = employeesById.get(event.employeeId)
+    return employee ? [{ event, employee }] : []
+  })
+  const heading = date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  return <DialogModal title={heading} onClose={onClose} className="dashboard-event-modal">
+    {dayEmployeeEvents.length ? <ul className="dashboard-event-detail-list" aria-label={`Daftar event karyawan pada ${heading}`}>{dayEmployeeEvents.map(({ event, employee }) => <li key={`${event.date}-${event.employeeId}-${event.type}`}><EmployeeIdentityCell employee={employee} className="dashboard-event-employee-cell" /><span className={`po-attendance-status dashboard-event-status ${getAttendanceStatusClass(event.type)}`}><i aria-hidden="true" />{dashboardEventLabel(event.type)}</span></li>)}</ul> : <EmptyState className="dashboard-event-detail-empty" title="Tidak ada event" text="Tidak ada cuti, izin, atau visit yang tercatat pada tanggal ini." />}
+  </DialogModal>
+}
+
+function DashboardEventCalendar({ employees }: { employees: EmployeeDirectoryRecord[] }) {
+  const [month, setMonth] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1) })
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  const attendanceRows = useMemo(() => createInternalAttendance(employees), [employees])
+  const events = useMemo<DashboardCalendarEvent[]>(() => attendanceRows.flatMap(({ attendance, employeeId, employeeName }) => dashboardEventTypes.includes(attendance.status as DashboardEventType)
+    ? [{ date: attendance.date, employeeId, employeeName, type: attendance.status as DashboardEventType }]
+    : []), [attendanceRows])
+  const year = month.getFullYear(), monthIndex = month.getMonth()
+  const firstDay = new Date(year, monthIndex, 1)
+  const start = new Date(year, monthIndex, 1 - firstDay.getDay())
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate()
+  const dates = Array.from({ length: Math.ceil((firstDay.getDay() + daysInMonth) / 7) * 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index))
+  const monthEvents = events.filter((event) => event.date.startsWith(`${year}-${String(monthIndex + 1).padStart(2, '0')}-`))
+  const eventsByDate = useMemo(() => {
+    const grouped = new Map<string, DashboardCalendarEvent[]>()
+    events.forEach((event) => grouped.set(event.date, [...(grouped.get(event.date) ?? []), event]))
+    return grouped
+  }, [events])
+  const navigateMonth = (offset: number) => {
+    const nextMonth = new Date(year, monthIndex + offset, 1)
+    setMonth(nextMonth)
+    setSelectedDate((current) => current ? new Date(nextMonth.getFullYear(), nextMonth.getMonth(), Math.min(current.getDate(), new Date(nextMonth.getFullYear(), nextMonth.getMonth() + 1, 0).getDate())) : null)
+  }
+  return <Surface className="dashboard-event-calendar">
+    <header className="dashboard-event-calendar-header">
+      <div className="dashboard-widget-heading"><span className="dashboard-widget-icon" aria-hidden="true"><CalendarDays size={18} /></span><div className="dashboard-widget-heading-copy"><h2>Cuti, Izin &amp; Visit</h2><p>Jadwal kehadiran karyawan per tanggal.</p></div></div>
+      <div className="dashboard-calendar-heading"><Button variant="icon" aria-label="Bulan sebelumnya" onClick={() => navigateMonth(-1)}><ChevronLeft size={18} /></Button><h2>{month.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2><Button variant="icon" aria-label="Bulan berikutnya" onClick={() => navigateMonth(1)}><ChevronRight size={18} /></Button></div>
+    </header>
+    <div className="dashboard-event-legend" aria-label="Legenda jenis event"><span><i className="dashboard-event-swatch is-leave" aria-hidden="true" />Cuti</span><span><i className="dashboard-event-swatch is-permission" aria-hidden="true" />Izin</span><span><i className="dashboard-event-swatch is-visit" aria-hidden="true" />Visit</span></div>
+    {!monthEvents.length && <p className="dashboard-event-empty" role="status">{events.length ? 'Tidak ada cuti, izin, atau visit pada bulan ini.' : 'Belum ada data cuti, izin, atau visit.'}</p>}
+    <div className="dashboard-event-grid" role="grid" aria-label={`Cuti, izin, dan visit pada ${month.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`}>
+      {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((day, index) => <span role="columnheader" className={`dashboard-calendar-weekday${index === 0 ? ' is-sunday' : ''}`} key={day}>{day}</span>)}
+      {dates.map((date) => {
+        const key = dateKey(date)
+        const dayEvents = eventsByDate.get(key) ?? []
+        const sameMonth = date.getMonth() === monthIndex
+        const isToday = date.toDateString() === new Date().toDateString()
+        const eventSummary = dayEvents.length ? `${dayEvents.length} event: ${[...new Set(dayEvents.map((event) => dashboardEventLabel(event.type)))].join(', ')}` : 'Tidak ada event'
+        const accessibleLabel = `${date.toLocaleDateString('id-ID', { dateStyle: 'full' })}. ${eventSummary}. Pilih untuk melihat detail.`
+        return <div role="gridcell" key={key} className={sameMonth ? undefined : 'is-outside'}><button type="button" aria-label={accessibleLabel} aria-current={isToday ? 'date' : undefined} className={`dashboard-calendar-day dashboard-event-day${sameMonth ? '' : ' is-outside'}${isToday ? ' is-today' : ''}${dayEvents.length ? ' has-events' : ''}`} onClick={() => { setSelectedDate(date); if (!sameMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)) }}>
+          <span className="dashboard-event-date-number">{date.getDate()}</span>
+          {dayEvents.length > 0 && <span className="dashboard-event-items">{dayEvents.slice(0, 2).map((event) => <span className="dashboard-event-item" key={`${event.employeeId}-${event.type}`}><span className={`dashboard-event-type ${getAttendanceStatusClass(event.type)}`}>{dashboardEventLabel(event.type)}</span><span className="dashboard-event-name">{event.employeeName}</span></span>)}{dayEvents.length > 2 && <span className="dashboard-event-more">+{dayEvents.length - 2} lainnya</span>}</span>}
+        </button></div>
+      })}
+    </div>
+    <div className="dashboard-event-legend-note"><span>Tekan tanggal untuk melihat daftar karyawan dan jenis event.</span></div>
+    {selectedDate && <DashboardEventDateDetails date={selectedDate} events={events} employees={employees} onClose={() => setSelectedDate(null)} />}
+  </Surface>
+}
+
 function ContractActionMenu({ employee, onViewEmployee }: { employee: EmployeeDirectoryRecord; onViewEmployee: (employeeId: string) => void }) {
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLDivElement>(null)
@@ -109,13 +180,44 @@ function ContractActionMenu({ employee, onViewEmployee }: { employee: EmployeeDi
 
 function ContractMonitor({ employees, onViewEmployee }: { employees: EmployeeDirectoryRecord[]; onViewEmployee: (employeeId: string) => void }) {
   const [tab, setTab] = useState<ContractTab>('contract')
+  const [page, setPage] = useState(0)
   const today = new Date()
   const rows = useMemo(() => employees.filter((employee) => employee.employmentStatus === 'Aktif' && (tab === 'contract' ? employee.contractEndDate && dayDistance(employee.contractEndDate, today) >= 0 : employee.retirementTargetDate && dayDistance(employee.retirementTargetDate, today) >= 0)).sort((a, b) => ((tab === 'contract' ? a.contractEndDate : a.retirementTargetDate) ?? '').localeCompare((tab === 'contract' ? b.contractEndDate : b.retirementTargetDate) ?? '')), [employees, tab])
+  const totalPages = Math.max(1, Math.ceil(rows.length / CONTRACT_MONITOR_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages - 1)
+  const visibleRows = rows.slice(currentPage * CONTRACT_MONITOR_PAGE_SIZE, (currentPage + 1) * CONTRACT_MONITOR_PAGE_SIZE)
+  const firstVisible = rows.length ? currentPage * CONTRACT_MONITOR_PAGE_SIZE + 1 : 0
+  const lastVisible = Math.min((currentPage + 1) * CONTRACT_MONITOR_PAGE_SIZE, rows.length)
   return <Surface className="dashboard-contract-panel">
-    <header className="dashboard-panel-header dashboard-widget-header"><div className="dashboard-widget-heading"><span className="dashboard-widget-icon" aria-hidden="true"><FileClock size={18} /></span><div className="dashboard-widget-heading-copy"><h2>Monitoring Kontrak &amp; Pensiun Karyawan</h2><p>Pantau masa kontrak dan target pensiun karyawan.</p></div></div><SegmentedTabs value={tab} onChange={setTab} ariaLabel="Jenis monitoring karyawan" variant="pill" className="dashboard-tabs" options={[{ value: 'contract', label: 'Kontrak' }, { value: 'pension', label: 'Pensiun' }]} /></header>
-    <SharedDataTable wrapperClassName="dashboard-contract-table-shell" dataCount={rows.length} resetKey={tab} caption={tab === 'contract' ? 'Monitoring kontrak karyawan' : 'Monitoring pensiun karyawan'} minimumPageSize={5} initialPageSize={5} pageSizeOptions={[5]} hidePageSizeSelector stickyActionColumn>
-      <table className="dashboard-contract-table"><thead><tr><th>Nama Karyawan</th><th>Join Date</th><th>{tab === 'contract' ? 'Masa Berlaku Kontrak' : 'Target Pensiun'}</th><th>{tab === 'contract' ? 'Tanggal Selesai Kontrak' : 'Tanggal Target Pensiun'}</th><th>Aksi</th></tr></thead><tbody>{rows.length ? rows.map((employee) => { const endDate = tab === 'contract' ? employee.contractEndDate : employee.retirementTargetDate; const days = endDate ? dayDistance(endDate, today) : 0; const expiringSoon = tab === 'contract' && isContractExpiringWithin30Days(employee, today); return <tr key={employee.id}><td><EmployeeIdentityCell employee={employee} className="dashboard-employee-cell" /></td><td>{formatDate(employee.joinDate)}</td><td>{tab === 'contract' ? <span className={`dashboard-expiry${expiringSoon ? ' is-soon' : ''}`}>{expiringSoon && <AlertTriangle size={14} />}{days === 0 ? 'Berakhir hari ini' : `${days} hari lagi`}</span> : formatDate(endDate)}</td><td>{formatDate(endDate)}</td><td><ContractActionMenu employee={employee} onViewEmployee={onViewEmployee} /></td></tr> }) : <EmptyState asTableRow colSpan={5} className="empty-state--compact" title={tab === 'contract' ? 'Tidak ada kontrak mendekati akhir' : 'Belum ada target pensiun'} text={tab === 'contract' ? 'Karyawan dengan kontrak aktif akan tampil di sini.' : 'Target pensiun karyawan yang tercatat akan tampil di sini.'} />}</tbody></table>
-    </SharedDataTable>
+    <header className="dashboard-panel-header dashboard-widget-header"><div className="dashboard-widget-heading"><span className="dashboard-widget-icon" aria-hidden="true"><FileClock size={18} /></span><div className="dashboard-widget-heading-copy"><h2>Monitoring Kontrak &amp; Pensiun Karyawan</h2><p>Pantau masa kontrak dan target pensiun karyawan.</p></div></div><SegmentedTabs value={tab} onChange={(value) => { setTab(value as ContractTab); setPage(0) }} ariaLabel="Jenis monitoring karyawan" variant="pill" className="dashboard-tabs" options={[{ value: 'contract', label: 'Kontrak' }, { value: 'pension', label: 'Pensiun' }]} /></header>
+    <div className="dashboard-contract-cards" aria-label={tab === 'contract' ? 'Monitoring kontrak karyawan' : 'Monitoring pensiun karyawan'}>
+      {visibleRows.length ? visibleRows.map((employee) => {
+        const endDate = tab === 'contract' ? employee.contractEndDate : employee.retirementTargetDate
+        const days = endDate ? dayDistance(endDate, today) : 0
+        const expiringSoon = tab === 'contract' && isContractExpiringWithin30Days(employee, today)
+        const status = tab === 'contract' ? (days === 0 ? 'Berakhir hari ini' : expiringSoon ? 'Segera berakhir' : 'Aktif') : (days === 0 ? 'Target hari ini' : 'Target pensiun')
+        return <article className="dashboard-contract-card" key={employee.id}>
+          <EmployeeIdentityCell employee={employee} className="dashboard-contract-card-identity" />
+          <div className="dashboard-contract-card-details">
+            <span className="dashboard-contract-card-date-label">{tab === 'contract' ? 'Kontrak berakhir' : 'Target pensiun'}</span>
+            <strong>{formatDate(endDate)}</strong>
+            <small>Bergabung {formatDate(employee.joinDate)}</small>
+          </div>
+          <div className="dashboard-contract-card-meta">
+            <span className={`dashboard-contract-status${expiringSoon || (tab === 'contract' && days === 0) ? ' is-alert' : ''}${tab === 'pension' ? ' is-pension' : ''}`}>{expiringSoon && <AlertTriangle size={12} aria-hidden="true" />}{status}</span>
+            <span className="dashboard-contract-days">{days === 0 ? 'Hari ini' : `${days} hari lagi`}</span>
+          </div>
+          {tab === 'contract' && <ContractActionMenu employee={employee} onViewEmployee={onViewEmployee} />}
+        </article>
+      }) : <EmptyState className="dashboard-contract-empty empty-state--compact" title={tab === 'contract' ? 'Tidak ada kontrak mendekati akhir' : 'Belum ada target pensiun'} text={tab === 'contract' ? 'Karyawan dengan kontrak aktif akan tampil di sini.' : 'Target pensiun karyawan yang tercatat akan tampil di sini.'} />}
+    </div>
+    <footer className="dashboard-contract-pagination">
+      <span aria-live="polite">Menampilkan {firstVisible}–{lastVisible} dari {rows.length} karyawan</span>
+      <nav aria-label="Navigasi karyawan monitoring">
+        <Button variant="outline" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={currentPage <= 0}><ChevronLeft size={15} />Sebelumnya</Button>
+        <Button variant="outline" onClick={() => setPage((value) => Math.min(totalPages - 1, value + 1))} disabled={currentPage >= totalPages - 1}>Selanjutnya<ChevronRight size={15} /></Button>
+      </nav>
+    </footer>
   </Surface>
 }
 
@@ -220,6 +322,9 @@ export function DashboardPage({ employees, candidates, assessments, purchaseOrde
     </section>
     <section className="dashboard-section" aria-label="Pemantauan karyawan">
       <div id="dashboard-contract-panel" className="dashboard-primary-grid"><ContractMonitor employees={employees} onViewEmployee={onViewEmployee} /><DashboardCalendar employees={employees} /></div>
+    </section>
+    <section className="dashboard-section dashboard-section--events" aria-label="Kalender cuti, izin, dan visit karyawan">
+      <DashboardEventCalendar employees={employees} />
     </section>
     <section className="dashboard-section dashboard-section--todo" aria-labelledby="dashboard-todo-section">
       <TodoPanel employees={employees} candidates={candidates} assessments={assessments} purchaseOrders={purchaseOrders} actorName={actorName} actorId={actorId} poRole={poRole} onNavigate={onNavigate} onOverdueCountChange={setOverdueTodoCount} />

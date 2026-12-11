@@ -41,7 +41,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
     { label: 'Key Performance Indicator', route: '/performa/key-performance-indicator' },
   ] },
   { label: 'Compensation & Benefit', icon: Wallet, children: [
-    { label: 'Payroll', route: '/compensation-benefit/payroll', placeholder: true },
+    { label: 'Payroll', route: '/compensation-benefit/payroll' },
     { label: 'Komponen Payroll', route: '/compensation-benefit/komponen-payroll', placeholder: true },
     { label: 'Pengaturan Pajak', route: '/compensation-benefit/pengaturan-pajak', placeholder: true },
     { label: 'Konfigurasi Payroll', route: '/compensation-benefit/konfigurasi-payroll', placeholder: true },
