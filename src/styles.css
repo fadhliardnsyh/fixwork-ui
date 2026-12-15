@@ -7221,3 +7221,18 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
   .payroll-review-actions > div:last-child { justify-content:stretch; }
   .payroll-review-actions > div:last-child .ui-button { flex:1; }
 }
+.schedule-shift-form-grid { grid-template-areas:"name name" "color date" "start end" "break-start break-end" "status status"; }
+.schedule-shift-form-grid .shift-name-field { grid-area:name; }
+.schedule-shift-form-grid .shift-color-field { grid-area:color; }
+.schedule-shift-form-grid .shift-date-field { grid-area:date; }
+.schedule-shift-form-grid .shift-start-field { grid-area:start; }
+.schedule-shift-form-grid .shift-end-field { grid-area:end; }
+.schedule-shift-form-grid .shift-break-start-field { grid-area:break-start; }
+.schedule-shift-form-grid .shift-break-end-field { grid-area:break-end; }
+.schedule-shift-form-grid .shift-status-field { grid-area:status; }
+.schedule-shift-form-grid .shift-end-field small { color:#66758c; font-size:11px; }
+.shift-status-control { display:flex; align-items:center; gap:12px; min-height:41px; color:#34435a; }
+.shift-status-control .payroll-component-status-switch { flex:none; }
+@media(max-width:650px) {
+  .schedule-shift-form-grid { grid-template-areas:"name" "color" "date" "start" "end" "break-start" "break-end" "status"; }
+}

@@ -1,6 +1,6 @@
 export type ScheduleKind = 'Office Hours' | 'Shift' | 'Jadwal Fleksibel'
 export type WeekdaySchedule = { day: number; workStart: string; workEnd: string; breakStart: string; breakEnd: string; lateTolerance: string }
-export type ScheduleTemplate = { id: string; kind: ScheduleKind; name: string; color: string; effectiveDate: string; workdays: number[]; status: 'Aktif' | 'Nonaktif'; employeeIds: string[]; minimumRest: string; startTime?: string; endTime?: string; description?: string; ignoreNationalHolidays?: boolean; ignoreCollectiveLeave?: boolean; weekdaySchedules?: WeekdaySchedule[] }
+export type ScheduleTemplate = { id: string; kind: ScheduleKind; name: string; color: string; effectiveDate: string; workdays: number[]; status: 'Aktif' | 'Nonaktif'; employeeIds: string[]; minimumRest: string; startTime?: string; endTime?: string; breakStart?: string; breakEnd?: string; description?: string; ignoreNationalHolidays?: boolean; ignoreCollectiveLeave?: boolean; weekdaySchedules?: WeekdaySchedule[] }
 export type FlexibleScheduleAssignment = { id: string; templateId: string; employeeIds: string[]; startDate: string; endDate: string; workDates: string[]; dateBreakTimes?: Record<string, { start: string; end: string }>; isDemoPreview?: boolean }
 
 export const scheduleTemplateSeed: ScheduleTemplate[] = [
