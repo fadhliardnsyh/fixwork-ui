@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, EmptyState, motionDuration, usePresence } from '../../components/ui'
+import { Button, EmptyState, motionDuration, useBodyScrollLock, usePresence } from '../../components/ui'
 import { CircleCheck, CircleX, X } from 'lucide-react'
 import type { Candidate } from '../candidates/types'
 import type { POAttendance, POAttendanceEvidence } from './issuedPurchaseOrders'
@@ -20,15 +20,14 @@ export function AttendanceDetailModal({ attendance, candidate, position, contrac
   onClose: () => void
 }) {
   const { rendered, visible } = usePresence(attendance, motionDuration.modal)
+  useBodyScrollLock(Boolean(rendered))
   const [selectedEvent, setSelectedEvent] = useState<AttendanceEventKey>(initialEvent)
   const [dialog, setDialog] = useState<HTMLElement | null>(null)
 
   useEffect(() => { setSelectedEvent(initialEvent) }, [attendance?.id, initialEvent])
   useEffect(() => {
     if (!rendered || !dialog || !visible) return
-    const previousOverflow = document.body.style.overflow
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    document.body.style.overflow = 'hidden'
     dialog.querySelector<HTMLButtonElement>('button')?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { onClose(); return }
@@ -41,7 +40,7 @@ export function AttendanceDetailModal({ attendance, candidate, position, contrac
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKeyDown); previouslyFocused?.focus() }
+    return () => { window.removeEventListener('keydown', onKeyDown); previouslyFocused?.focus() }
   }, [dialog, onClose, rendered?.id, visible])
 
   if (!rendered) return null

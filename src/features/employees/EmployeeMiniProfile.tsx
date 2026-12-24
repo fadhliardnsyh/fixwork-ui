@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { Button, motionDuration, usePresence } from '../../components/ui'
+import { Button, motionDuration, useBodyScrollLock, usePresence } from '../../components/ui'
 import type { EmployeeDirectoryRecord } from './employeeData'
 
 type EmployeeMiniProfileContextValue = {
@@ -58,13 +58,13 @@ export function EmployeeIdentityCell({ employee, className = '' }: { employee: E
 
 function EmployeeMiniProfileDialog({ employee, onClose, onViewProfile }: { employee: EmployeeDirectoryRecord | null; onClose: () => void; onViewProfile: (employeeId: string) => void }) {
   const { rendered, visible } = usePresence(employee, motionDuration.modal)
+  useBodyScrollLock(Boolean(rendered))
   const dialogRef = useRef<HTMLElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   const titleId = `employee-mini-profile-${rendered?.id.replace(/[^a-zA-Z0-9_-]/g, '-') ?? 'dialog'}`
   useEffect(() => {
     if (!rendered) return
-    const previousOverflow = document.body.style.overflow
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const dialog = dialogRef.current
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])
@@ -77,10 +77,8 @@ function EmployeeMiniProfileDialog({ employee, onClose, onViewProfile }: { emplo
       if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items[items.length - 1].focus() }
       else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { event.preventDefault(); items[0].focus() }
     }
-    document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
       if (previousFocus?.isConnected) previousFocus.focus()
     }

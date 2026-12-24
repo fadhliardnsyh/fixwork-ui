@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, Eye, FilePenLine, MoreHorizontal, Pencil, Search, UserRoundCheck, UserRoundPlus, UserRoundX, UsersRound, X } from 'lucide-react'
-import { ActionPopover, Button, Checkbox, ConfirmationDialog, EmptyState, EmploymentContractBadge, FormField, PresenceGate, ProgressStepper, SegmentedTabs, SelectField, Surface, TextField, Toast } from '../../components/ui'
+import { ActionPopover, Button, Checkbox, ConfirmationDialog, EmptyState, EmploymentContractBadge, FormField, PresenceGate, ProgressStepper, SegmentedTabs, SelectField, Surface, TextField, Toast, useBodyScrollLock } from '../../components/ui'
 import type { ActionPopoverItem, ToastMessage } from '../../components/ui'
 import { DatePicker } from '../../components/DatePicker'
 import { SharedDataTable } from '../../components/SharedDataTable'
@@ -28,7 +29,7 @@ const dateFromKey = (value: string) => {
 const daysBetween = (from: string, to: string) => Math.round((dateFromKey(to) - dateFromKey(from)) / 86_400_000)
 const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value}T12:00:00`)) : 'Tidak ada tanggal selesai'
 
-function EmployeeBadge({ label, tone }: { label: string; tone: BadgeTone }) {
+export function EmployeeBadge({ label, tone }: { label: string; tone: BadgeTone }) {
   return <span className={`ui-badge ui-badge--${tone} status-badge`}><span className="badge-dot" />{label}</span>
 }
 
@@ -80,6 +81,7 @@ export function EmployeeDialogShell({ title, onClose, children, footer, classNam
   const dialogRef = useRef<HTMLElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  useBodyScrollLock(true)
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -98,13 +100,13 @@ export function EmployeeDialogShell({ title, onClose, children, footer, classNam
     return () => { document.removeEventListener('keydown', onKeyDown); if (previousFocus?.isConnected) previousFocus.focus() }
   }, [])
 
-  return <div className="onboarding-modal-backdrop employee-directory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+  return createPortal(<div className="onboarding-modal-backdrop employee-directory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section ref={dialogRef} tabIndex={-1} className={`onboarding-modal employee-directory-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className="onboarding-modal-header"><h2 id={titleId}>{title}</h2><Button variant="icon" aria-label="Tutup dialog" onClick={onClose}><X size={19} /></Button></header>
       {children}
       {footer}
     </section>
-  </div>
+  </div>, document.body)
 }
 
 function EmployeeDetailsDialog({ employee, onClose, today }: { employee: EmployeeDirectoryRecord; onClose: () => void; today: string }) {
@@ -261,7 +263,7 @@ export function EmployeeDirectoryPage({ employees, onEmployeesChange, onNavigate
             <SelectField className="employee-directory-filter" value={accountStatusFilter} onValueChange={setAccountStatusFilter} ariaLabel="Filter status akun" options={[{ value: '', label: 'Semua status akun' }, { value: 'Aktif', label: 'Aktif' }, { value: 'Nonaktif', label: 'Nonaktif' }]} />
             {hasFilters && <Button variant="link" className="employee-directory-reset" onClick={resetFilters}>Reset filter</Button>}
           </div>
-          <div className="employee-directory-toolbar-actions"><Button variant="primary" className="employee-directory-add" onClick={() => onNavigate('/manajemen-manpower/daftar-karyawan/new')}><UserRoundPlus size={16} aria-hidden="true" />Tambah Karyawan</Button></div>
+          <div className="employee-directory-toolbar-actions"><Button variant="outline" onClick={() => onNavigate('/manajemen-manpower/karyawan-nonaktif')}><UserRoundX size={16} aria-hidden="true" />Karyawan Nonaktif</Button><Button variant="primary" className="employee-directory-add" onClick={() => onNavigate('/manajemen-manpower/daftar-karyawan/new')}><UserRoundPlus size={16} aria-hidden="true" />Tambah Karyawan</Button></div>
         </div>
         <SharedDataTable wrapperClassName="employee-directory-shared-table" resetKey={`${employeeCategory}-${search}-${accountStatusFilter}-${employees.map((employee) => `${employee.id}:${employee.employmentStatus}:${employee.accountStatus}`).join(',')}`} dataCount={filteredEmployees.length} caption={`Daftar karyawan ${employeeCategory}`} stickyActionColumn>
           <table className={`employee-directory-table${employeeCategory === 'vendor' ? ' employee-directory-table--vendor' : ''}`}><thead><tr><th>Nama karyawan</th>{employeeCategory === 'vendor' && <th>Vendor</th>}<th>Posisi pekerjaan</th><th>Jenis kontrak</th><th>Area</th><th>Tanggal bergabung</th><th>Tanggal selesai</th><th>Sisa masa kontrak</th><th>Status kontrak</th><th>Role akun</th><th>Status akun</th><th>Aksi</th></tr></thead><tbody>

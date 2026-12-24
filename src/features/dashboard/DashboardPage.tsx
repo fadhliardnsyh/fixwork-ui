@@ -95,10 +95,11 @@ function DashboardCalendar({ employees }: { employees: EmployeeDirectoryRecord[]
   </Surface>
 }
 
-type DashboardEventType = 'Cuti' | 'Izin' | 'Kunjungan'
+type DashboardEventType = 'Cuti' | 'Izin'
 type DashboardCalendarEvent = { date: string; employeeId: string; employeeName: string; type: DashboardEventType }
-const dashboardEventLabel = (type: DashboardEventType) => type === 'Kunjungan' ? 'Visit' : type
-const dashboardEventTypes: DashboardEventType[] = ['Cuti', 'Izin', 'Kunjungan']
+const dashboardEventLabel = (type: DashboardEventType) => type
+const dashboardEventTypes: DashboardEventType[] = ['Cuti', 'Izin']
+const formatDashboardEventDate = (value: string) => parseDate(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
 
 function DashboardEventDateDetails({ date, events, employees, onClose }: { date: Date; events: DashboardCalendarEvent[]; employees: EmployeeDirectoryRecord[]; onClose: () => void }) {
   const selectedDate = dateKey(date)
@@ -110,7 +111,7 @@ function DashboardEventDateDetails({ date, events, employees, onClose }: { date:
   })
   const heading = date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   return <DialogModal title={heading} onClose={onClose} className="dashboard-event-modal">
-    {dayEmployeeEvents.length ? <ul className="dashboard-event-detail-list" aria-label={`Daftar event karyawan pada ${heading}`}>{dayEmployeeEvents.map(({ event, employee }) => <li key={`${event.date}-${event.employeeId}-${event.type}`}><EmployeeIdentityCell employee={employee} className="dashboard-event-employee-cell" /><span className={`po-attendance-status dashboard-event-status ${getAttendanceStatusClass(event.type)}`}><i aria-hidden="true" />{dashboardEventLabel(event.type)}</span></li>)}</ul> : <EmptyState className="dashboard-event-detail-empty" title="Tidak ada event" text="Tidak ada cuti, izin, atau visit yang tercatat pada tanggal ini." />}
+    {dayEmployeeEvents.length ? <ul className="dashboard-event-detail-list" aria-label={`Daftar event karyawan pada ${heading}`}>{dayEmployeeEvents.map(({ event, employee }) => <li key={`${event.date}-${event.employeeId}-${event.type}`}><div className="dashboard-event-detail-copy"><EmployeeIdentityCell employee={employee} className="dashboard-event-employee-cell" /><div className="dashboard-event-leave-details"><span>Jenis {event.type === 'Cuti' ? 'cuti' : 'izin'}: {dashboardEventLabel(event.type)}</span><span>Tanggal mulai: {formatDashboardEventDate(event.date)}</span><span>Tanggal selesai: {formatDashboardEventDate(event.date)}</span></div></div><span className={`po-attendance-status dashboard-event-status ${getAttendanceStatusClass(event.type)}`}><i aria-hidden="true" />{dashboardEventLabel(event.type)}</span></li>)}</ul> : <EmptyState className="dashboard-event-detail-empty" title="Tidak ada event" text="Tidak ada cuti atau izin yang tercatat pada tanggal ini." />}
   </DialogModal>
 }
 
@@ -139,12 +140,12 @@ function DashboardEventCalendar({ employees }: { employees: EmployeeDirectoryRec
   }
   return <Surface className="dashboard-event-calendar">
     <header className="dashboard-event-calendar-header">
-      <div className="dashboard-widget-heading"><span className="dashboard-widget-icon" aria-hidden="true"><CalendarDays size={18} /></span><div className="dashboard-widget-heading-copy"><h2>Cuti, Izin &amp; Visit</h2><p>Jadwal kehadiran karyawan per tanggal.</p></div></div>
+      <div className="dashboard-widget-heading"><span className="dashboard-widget-icon" aria-hidden="true"><CalendarDays size={18} /></span><div className="dashboard-widget-heading-copy"><h2>Cuti &amp; Izin</h2><p>Jadwal kehadiran karyawan per tanggal.</p></div></div>
       <div className="dashboard-calendar-heading"><Button variant="icon" aria-label="Bulan sebelumnya" onClick={() => navigateMonth(-1)}><ChevronLeft size={18} /></Button><h2>{month.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2><Button variant="icon" aria-label="Bulan berikutnya" onClick={() => navigateMonth(1)}><ChevronRight size={18} /></Button></div>
     </header>
-    <div className="dashboard-event-legend" aria-label="Legenda jenis event"><span><i className="dashboard-event-swatch is-leave" aria-hidden="true" />Cuti</span><span><i className="dashboard-event-swatch is-permission" aria-hidden="true" />Izin</span><span><i className="dashboard-event-swatch is-visit" aria-hidden="true" />Visit</span></div>
-    {!monthEvents.length && <p className="dashboard-event-empty" role="status">{events.length ? 'Tidak ada cuti, izin, atau visit pada bulan ini.' : 'Belum ada data cuti, izin, atau visit.'}</p>}
-    <div className="dashboard-event-grid" role="grid" aria-label={`Cuti, izin, dan visit pada ${month.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`}>
+    <div className="dashboard-event-legend" aria-label="Legenda jenis event"><span><i className="dashboard-event-swatch is-leave" aria-hidden="true" />Cuti</span><span><i className="dashboard-event-swatch is-permission" aria-hidden="true" />Izin</span></div>
+    {!monthEvents.length && <p className="dashboard-event-empty" role="status">{events.length ? 'Tidak ada cuti atau izin pada bulan ini.' : 'Belum ada data cuti atau izin.'}</p>}
+    <div className="dashboard-event-grid" role="grid" aria-label={`Cuti dan izin pada ${month.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}`}>
       {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((day, index) => <span role="columnheader" className={`dashboard-calendar-weekday${index === 0 ? ' is-sunday' : ''}`} key={day}>{day}</span>)}
       {dates.map((date) => {
         const key = dateKey(date)
@@ -323,7 +324,7 @@ export function DashboardPage({ employees, candidates, assessments, purchaseOrde
     <section className="dashboard-section" aria-label="Pemantauan karyawan">
       <div id="dashboard-contract-panel" className="dashboard-primary-grid"><ContractMonitor employees={employees} onViewEmployee={onViewEmployee} /><DashboardCalendar employees={employees} /></div>
     </section>
-    <section className="dashboard-section dashboard-section--events" aria-label="Kalender cuti, izin, dan visit karyawan">
+    <section className="dashboard-section dashboard-section--events" aria-label="Kalender cuti dan izin karyawan">
       <DashboardEventCalendar employees={employees} />
     </section>
     <section className="dashboard-section dashboard-section--todo" aria-labelledby="dashboard-todo-section">

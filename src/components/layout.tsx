@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import {
-  ArrowLeft, Bell, Building2, CalendarDays, Smartphone,
+  ArrowLeft, Bell, Building2, CalendarDays, Smartphone, X,
   ChartNoAxesCombined, ChevronDown, Database,
   ContactRound, GraduationCap, Home, PanelLeftClose, PanelLeftOpen, Settings2, UserRound, UsersRound, Wallet, Scale, MonitorUp, ChartPie,
 } from 'lucide-react'
@@ -24,7 +24,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
   { label: 'HR Core', icon: ContactRound, children: [
     { label: 'Absensi', route: '/hr-core/absensi', placeholder: true },
     { label: 'Jadwal Kerja', route: '/hr-core/jadwal-kerja' },
-    { label: 'Manajemen Cuti & Izin', route: '/hr-core/cuti-izin', placeholder: true },
+    { label: 'Manajemen Cuti & Izin', route: '/hr-core/cuti-izin' },
     { label: 'Manajemen Lembur', route: '/hr-core/lembur', placeholder: true },
     { label: 'Kunjungan', route: '/hr-core/kunjungan', placeholder: true },
   ] },
@@ -44,7 +44,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
     { label: 'Payroll', route: '/compensation-benefit/payroll' },
     { label: 'Komponen Payroll', route: '/compensation-benefit/komponen-payroll', placeholder: true },
     { label: 'Pengaturan Pajak', route: '/compensation-benefit/pengaturan-pajak', placeholder: true },
-    { label: 'Konfigurasi Payroll', route: '/compensation-benefit/konfigurasi-payroll', placeholder: true },
+    { label: 'Konfigurasi Payroll', route: '/compensation-benefit/konfigurasi-payroll' },
   ] },
   { label: 'Finance', icon: Scale, expandable: true },
   { label: 'Rekrutmen', icon: MonitorUp, children: [
@@ -63,6 +63,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
   ] },
   { label: 'Master Data', icon: Database, children: [
     { label: 'Master Form', route: '/master-data/master-form?tab=quiz' },
+    { label: 'Master Posisi Pekerjaan', route: '/master-data/master-posisi-pekerjaan' },
     { label: 'Master Dokumen', route: '/master-data/master-dokumen', placeholder: true },
     { label: 'Master LMS', route: '/master-data/master-lms', placeholder: true },
   ] },
@@ -77,6 +78,9 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
 ]
 
 export const getSidebarNavigationMatch = (path: string) => {
+  if (path === '/manajemen-manpower/karyawan-nonaktif') {
+    return { label: 'Daftar Karyawan', route: '/manajemen-manpower/daftar-karyawan', parentLabel: 'Administrasi Karyawan', placeholder: true }
+  }
   for (const section of sidebarNavigation) {
     if (section.route && (path === section.route || path.startsWith(`${section.route}/`))) return { label: section.label, parentLabel: section.label, route: section.route, placeholder: section.placeholder ?? false }
     for (const entry of section.children ?? []) {
@@ -87,7 +91,66 @@ export const getSidebarNavigationMatch = (path: string) => {
   return null
 }
 
+export const getSidebarNavigationIcon = (path: string): LucideIcon | undefined => {
+  if (path === '/manajemen-manpower/karyawan-nonaktif') return sidebarNavigation.find((section) => section.label === 'Administrasi Karyawan')?.icon
+  for (const section of sidebarNavigation) {
+    if (section.route && (path === section.route || path.startsWith(`${section.route}/`))) return section.icon
+    if ((section.children ?? []).some((entry) => {
+      const routePath = entry.route?.split('?')[0]
+      return routePath && (path === routePath || path.startsWith(`${routePath}/`))
+    })) return section.icon
+  }
+  return undefined
+}
+
 export const getSidebarNavigationRoute = (label: string) => sidebarNavigation.flatMap((section) => [section, ...(section.children ?? [])]).find((entry) => entry.label === label)?.route
+
+export type WorkspaceTab = { id: string; route: string; title: string; icon?: LucideIcon }
+
+export function WorkspaceTabs({ tabs, activeTabId, notice, onActivate, onClose }: {
+  tabs: WorkspaceTab[]
+  activeTabId: string
+  notice?: string
+  onActivate: (tabId: string) => void
+  onClose: (tabId: string) => void
+}) {
+  const tooltipTimer = useRef<number | null>(null)
+  const [tooltip, setTooltip] = useState<{ tabId: string; title: string; left: number; top: number; width: number } | null>(null)
+  useEffect(() => () => {
+    if (tooltipTimer.current !== null) window.clearTimeout(tooltipTimer.current)
+  }, [])
+  const clearTabTooltip = () => {
+    if (tooltipTimer.current !== null) window.clearTimeout(tooltipTimer.current)
+    tooltipTimer.current = null
+    setTooltip(null)
+  }
+  useEffect(() => {
+    if (tooltipTimer.current !== null) window.clearTimeout(tooltipTimer.current)
+    tooltipTimer.current = null
+    setTooltip(null)
+  }, [activeTabId])
+  const scheduleTabTooltip = (event: React.PointerEvent<HTMLDivElement>, tab: WorkspaceTab) => {
+    clearTabTooltip()
+    if (event.pointerType === 'touch') return
+    const slot = event.currentTarget
+    tooltipTimer.current = window.setTimeout(() => {
+      const label = slot.querySelector<HTMLElement>('.workspace-tab > span')
+      if (!label || label.scrollWidth <= label.clientWidth + 1 || !slot.isConnected) return
+      const rect = slot.getBoundingClientRect()
+      const width = Math.min(300, Math.max(0, window.innerWidth - 24))
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
+      setTooltip({ tabId: tab.id, title: tab.title, left, top: rect.bottom + 6, width })
+    }, 320)
+  }
+  return <div className="workspace-tabs-row"><div className="workspace-tabs-scroll" role="tablist" aria-label="Halaman yang terbuka">
+    {tabs.map((tab) => { const Icon = tab.icon; const isActive = tab.id === activeTabId; return <div className={`workspace-tab-slot${isActive ? ' is-active' : ''}`} key={tab.id} role="presentation" onPointerEnter={(event) => { if (!isActive) scheduleTabTooltip(event, tab) }} onPointerLeave={clearTabTooltip} onClick={() => onActivate(tab.id)}>
+      <div className="workspace-tab-card">
+        <button id={`workspace-tab-${tab.id}`} type="button" className="workspace-tab" role="tab" tabIndex={0} aria-label={tab.title} aria-selected={isActive} aria-controls={`workspace-tab-panel-${tab.id}`} aria-describedby={tooltip?.tabId === tab.id ? `workspace-tab-tooltip-${tab.id}` : undefined}>{Icon && <Icon className="workspace-tab-icon" size={14} aria-hidden="true" />}<span>{tab.title}</span></button>
+        <button type="button" className="workspace-tab-close" aria-label={`Tutup tab ${tab.title}`} title={`Tutup ${tab.title}`} onClick={(event) => { event.stopPropagation(); onClose(tab.id) }}><X size={14} aria-hidden="true" /></button>
+      </div>
+    </div>})}
+  </div>{notice && <span className="workspace-tabs-notice" role="status">{notice}</span>}{tooltip && createPortal(<div id={`workspace-tab-tooltip-${tooltip.tabId}`} className="workspace-tab-tooltip" role="tooltip" style={{ left: tooltip.left, top: tooltip.top, maxWidth: tooltip.width }}>{tooltip.title}</div>, document.body)}</div>
+}
 
 export const demoCurrentActor = { name: 'Cinthya Ruhanto', role: 'Client' as const, permissions: ['performance:manage'] as const }
 

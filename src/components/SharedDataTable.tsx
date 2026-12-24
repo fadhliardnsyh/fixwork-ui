@@ -15,6 +15,7 @@ type SharedDataTableProps = {
   initialPage?: number
   onPaginationChange?: (page: number, pageSize: number) => void
   pageSizeOptions?: number[]
+  countText?: (start: number, end: number, total: number) => string
   externallyPaginated?: boolean
   hidePaginationWhenSinglePage?: boolean
   hidePageSizeSelector?: boolean
@@ -153,7 +154,7 @@ function PageSizeDropdown({ value, options, onChange }: { value: number; options
 }
 
 /** Shared scroll and pagination shell for the site's existing semantic tables. */
-export function SharedDataTable({ children, dataCount: suppliedCount, caption = 'Data', wrapperClassName = '', resetKey, initialPageSize = 10, minimumPageSize = 10, initialPage = 1, onPaginationChange, pageSizeOptions = [10, 20, 25, 50, 100], externallyPaginated = false, hidePaginationWhenSinglePage = false, hidePageSizeSelector = false, stickyActionColumn = false, loading = false, loadingLabel = 'Memuat data…' }: SharedDataTableProps) {
+export function SharedDataTable({ children, dataCount: suppliedCount, caption = 'Data', wrapperClassName = '', resetKey, initialPageSize = 10, minimumPageSize = 10, initialPage = 1, onPaginationChange, pageSizeOptions = [10, 20, 25, 50, 100], countText, externallyPaginated = false, hidePaginationWhenSinglePage = false, hidePageSizeSelector = false, stickyActionColumn = false, loading = false, loadingLabel = 'Memuat data…' }: SharedDataTableProps) {
   const tableRef = useRef<HTMLTableElement>(null)
   const [measuredCount, setMeasuredCount] = useState(0)
   const dataCount = suppliedCount ?? measuredCount
@@ -223,7 +224,7 @@ export function SharedDataTable({ children, dataCount: suppliedCount, caption = 
       {loading && <div className="shared-table-loading" role="status">{loadingLabel}</div>}
     </div>
     <footer className="shared-table-footer">
-      <span className="shared-table-count" aria-live="polite">Showing {start}–{end} of {dataCount} data</span>
+      <span className="shared-table-count" aria-live="polite">{countText?.(start, end, dataCount) ?? `Showing ${start}–${end} of ${dataCount} data`}</span>
       {(!hidePaginationWhenSinglePage || totalPages > 1) && <div className="shared-table-footer-controls">
         <nav className="shared-table-pagination" aria-label="Navigasi halaman tabel">
           <Button variant="icon" className="shared-table-page-arrow" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={currentPage <= 1} aria-label="Halaman sebelumnya"><ChevronLeft size={17} /></Button>
