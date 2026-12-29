@@ -32,6 +32,7 @@ export type EmployeeProfileData = {
   user: { employmentEmail: string; personalEmail: string; phoneNumber: string; whatsappNumber: string; profilePicture: EmployeeProfileUpload | null; company: string; homeBasedArea: string; workingAreas: string[] }
   personal: {
     identityCardNumber: string; familyCardNumber: string; ktpDocument: EmployeeProfileUpload | null; familyCardDocument: EmployeeProfileUpload | null; birthPlace: string; gender: string; maritalStatus: string; bloodType: string; religion: string; fullAddress: string; domicileAddress: string
+    simNumber?: string; simExpiryDate?: string
     socialMedia: { facebook: string; instagram: string; twitter: string; linkedin: string }
     emergencyContact: { name: string; number: string; relation: string; address: string }
     spouse: { name: string; gender: string; birthDate: string }

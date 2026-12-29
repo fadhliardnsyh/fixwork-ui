@@ -71,7 +71,7 @@ export const sidebarNavigation: SidebarNavigationSection[] = [
     { label: 'Konfigurasi Persetujuan', route: '/pengaturan/persetujuan', placeholder: true },
     { label: 'Konfigurasi Kehadiran', route: '/pengaturan/kehadiran', placeholder: true },
     { label: 'Formulir Tambahan', route: '/pengaturan/kehadiran/formulir-tambahan' },
-    { label: 'Konfigurasi Pemberitahuan', route: '/pengaturan/pemberitahuan', placeholder: true },
+    { label: 'Konfigurasi Pemberitahuan', route: '/pengaturan/pemberitahuan' },
     { label: 'Mobile App', route: '/pengaturan/mobile-app' },
   ] },
 ]

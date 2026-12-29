@@ -6875,3 +6875,16 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
   .flexible-assignment-modal-footer .ui-button { min-width: 0; flex: 1 1 0; }
 }
 @media (max-width: 600px) { .organization-chart-panel, .organization-editor-panel { padding: 16px; } .organization-panel-heading { align-items: stretch; flex-direction: column; } .organization-search { width: 100%; } .organization-reporting-children { margin-left: 12px; padding-left: 10px; } .flexible-assignment-break-fields { grid-template-columns: minmax(0, 1fr); } }
+.sim-expiry-settings-page { display:grid; gap:20px; }
+.sim-expiry-settings-card { display:grid; gap:20px; padding:22px; }
+.sim-expiry-settings-card-heading { display:flex; align-items:center; gap:13px; }
+.sim-expiry-settings-card-heading > span { display:grid; place-items:center; width:40px; height:40px; border-radius:11px; color:var(--color-primary); background:#edf3ff; }
+.sim-expiry-settings-card-heading > div { flex:1; min-width:0; }
+.sim-expiry-settings-card-heading h2 { margin:0 0 4px; color:#26364e; font-size:16px; }
+.sim-expiry-settings-card-heading p { margin:0; color:#718096; font-size:12px; }
+.sim-expiry-settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 18px; }
+.sim-expiry-settings-card footer { display:flex; justify-content:flex-end; padding-top:3px; border-top:1px solid #e8edf3; }
+.sim-expiry-settings-error,.sim-expiry-settings-saved { margin:0; font-size:12px; }
+.sim-expiry-settings-error { color:#b4232f; }
+.sim-expiry-settings-saved { color:#177245; }
+@media (max-width:700px) { .sim-expiry-settings-card { padding:15px; } .sim-expiry-settings-grid { grid-template-columns:minmax(0,1fr); } }

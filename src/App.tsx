@@ -26,6 +26,7 @@ import { SchedulePage, ScheduleTemplateListPage, ScheduleTemplateEditorPage } fr
 import { flexibleScheduleAssignmentSeed, scheduleCategorySeed, scheduleTemplateSeed, type FlexibleScheduleAssignment, type ScheduleTemplate, type ScheduleKind } from './features/schedule/scheduleData'
 import { PayrollComponentsPage } from './features/payroll/PayrollComponentsPage'
 import { MobileAppSettingsPage } from './features/settings/MobileAppSettingsPage'
+import { SIMExpirySettingsPage } from './features/settings/SIMExpirySettingsPage'
 import { DriverFitToDrivePage } from './features/fit-to-drive/DriverFitToDrivePage'
 import { createInitialDriverAssessmentConfiguration } from './features/fit-to-drive/fitToDrive'
 import type { DriverAssessmentConfiguration } from './features/fit-to-drive/fitToDrive'
@@ -53,6 +54,21 @@ import { defaultPerformanceScoringConfiguration, type PerformanceScoringConfigur
 import { altaAssessmentDemoForms } from './features/performance-assessments/altaAssessmentDemoData'
 
 const poRoleContextKey = 'fixwork-po-role-context'
+const simEmployeeStorageKey = 'fixwork-employee-sim-data-v1'
+type StoredSIMData = Record<string, { simNumber: string; simExpiryDate: string }>
+const readEmployeeSIMData = (): StoredSIMData => {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(simEmployeeStorageKey) ?? '{}')
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as StoredSIMData : {}
+  } catch { return {} }
+}
+const employeeDirectoryWithStoredSIM = () => {
+  const stored = readEmployeeSIMData()
+  return employeeDirectorySeed.map((employee) => {
+    const sim = stored[employee.id]
+    return sim ? { ...employee, profileData: { ...employee.profileData, user: employee.profileData?.user ?? { employmentEmail: '', personalEmail: '', phoneNumber: '', whatsappNumber: '', profilePicture: null, company: '', homeBasedArea: '', workingAreas: [] }, personal: { ...(employee.profileData?.personal ?? {}), simNumber: sim.simNumber, simExpiryDate: sim.simExpiryDate } } as EmployeeDirectoryRecord['profileData'] } : employee
+  })
+}
 const baseAssessmentForms: PerformanceFormTemplate[] = [...initialPerformanceForms, ...altaAssessmentDemoForms]
 const legacyKpiForms = createAssessmentTemplateDemoData(baseAssessmentForms).filter((template) => template.componentType === 'KPI').map(createLegacyKpiPerformanceForm).filter((form): form is PerformanceFormTemplate => form !== null)
 const initialAssessmentForms: PerformanceFormTemplate[] = [...baseAssessmentForms, ...legacyKpiForms]
@@ -109,7 +125,7 @@ function App() {
   routeRef.current = route
   const [onboarding, setOnboarding] = useState<{ candidateId: number; applicationId: number } | null>(null)
   const [issuedOrders, setIssuedOrders] = useState<IssuedPurchaseOrder[]>(issuedPurchaseOrderSeed)
-  const [employeeDirectory, setEmployeeDirectory] = useState<EmployeeDirectoryRecord[]>(employeeDirectorySeed)
+  const [employeeDirectory, setEmployeeDirectory] = useState<EmployeeDirectoryRecord[]>(employeeDirectoryWithStoredSIM)
   const [scheduleTemplates, setScheduleTemplates] = useState<ScheduleTemplate[]>(scheduleTemplateSeed)
   const [flexibleScheduleAssignments, setFlexibleScheduleAssignments] = useState<FlexibleScheduleAssignment[]>(flexibleScheduleAssignmentSeed)
   const [employeeScheduleCategories, setEmployeeScheduleCategories] = useState<Record<string, ScheduleKind>>(scheduleCategorySeed)
@@ -397,7 +413,7 @@ function App() {
           ? <NavigationPlaceholderPage title="Tambah Karyawan" parent="Administrasi Karyawan" />
         : employeeEditEmployeeId
           ? employeeDirectory.find((employee) => employee.id === decodeURIComponent(employeeEditEmployeeId))
-            ? <EmployeeProfileEditWizard key={employeeEditEmployeeId} employee={employeeDirectory.find((employee) => employee.id === decodeURIComponent(employeeEditEmployeeId))!} areas={[...new Set(employeeDirectory.map((employee) => employee.area))].sort()} roles={[...new Set(employeeDirectory.map((employee) => employee.accountRole))].sort()} onBack={() => goTo(employeeEditReturnRoute)} onSave={(draft) => { setEmployeeDirectory((current) => current.map((employee) => employee.id === decodeURIComponent(employeeEditEmployeeId) ? { ...employee, ...draft } : employee)); goTo(employeeEditReturnRoute) }} />
+            ? <EmployeeProfileEditWizard key={employeeEditEmployeeId} employee={employeeDirectory.find((employee) => employee.id === decodeURIComponent(employeeEditEmployeeId))!} employees={employeeDirectory} areas={[...new Set(employeeDirectory.map((employee) => employee.area))].sort()} roles={[...new Set(employeeDirectory.map((employee) => employee.accountRole))].sort()} onBack={() => goTo(employeeEditReturnRoute)} onSave={(draft) => { const employeeId = decodeURIComponent(employeeEditEmployeeId); const personal = draft.profileData?.personal; if (personal) { const stored = readEmployeeSIMData(); if (personal.simNumber || personal.simExpiryDate) stored[employeeId] = { simNumber: personal.simNumber ?? '', simExpiryDate: personal.simExpiryDate ?? '' }; else delete stored[employeeId]; try { window.localStorage.setItem(simEmployeeStorageKey, JSON.stringify(stored)) } catch { /* The edit stays available for this app session. */ } } setEmployeeDirectory((current) => current.map((employee) => employee.id === employeeId ? { ...employee, ...draft } : employee)); goTo(employeeEditReturnRoute) }} />
             : <main className="content employee-profile-page"><Surface><EmptyState title="Karyawan tidak ditemukan" text="Data karyawan ini tidak tersedia untuk diperbarui." action={<Button variant="outline" onClick={() => goTo('/manajemen-manpower/daftar-karyawan')}>Kembali ke daftar karyawan</Button>} /></Surface></main>
         : employeeProfileId
           ? employeeDirectory.find((employee) => employee.id === decodeURIComponent(employeeProfileId))
@@ -423,6 +439,8 @@ function App() {
           ? <DriverFitToDrivePage configuration={driverAssessmentConfiguration} draftConfiguration={driverAssessmentDraft} view={driverFitToDriveView} onNavigate={(view) => goTo(`/pengaturan/kehadiran${view === 'config' ? '' : `?view=${view}`}`)} onSaveDraftConfiguration={setDriverAssessmentDraft} onActivateConfiguration={(next) => { setDriverAssessmentConfiguration(next); setDriverAssessmentDraft(next) }} onDisableConfiguration={() => { setDriverAssessmentConfiguration((current) => ({ ...current, enabled: false })); setDriverAssessmentDraft((current) => ({ ...current, enabled: false })) }} />
         : path === '/pengaturan/mobile-app'
           ? <MobileAppSettingsPage employees={employeeDirectory} />
+        : path === '/pengaturan/pemberitahuan'
+          ? <SIMExpirySettingsPage />
         : path.startsWith('/compensation-benefit/komponen-payroll')
           ? <PayrollComponentsPage route={route} onNavigate={goTo} />
         : path === '/analytics'

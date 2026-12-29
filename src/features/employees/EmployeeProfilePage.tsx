@@ -323,8 +323,9 @@ const employeeEditSteps = [
   { id: 'payroll', label: 'Payroll' },
 ] as const
 
-export function EmployeeProfileEditWizard({ employee, areas, roles, onBack, onSave }: {
+export function EmployeeProfileEditWizard({ employee, employees, areas, roles, onBack, onSave }: {
   employee: EmployeeDirectoryRecord
+  employees: EmployeeDirectoryRecord[]
   areas: string[]
   roles: string[]
   onBack: () => void
@@ -332,6 +333,7 @@ export function EmployeeProfileEditWizard({ employee, areas, roles, onBack, onSa
 }) {
   const [step, setStep] = useState(1)
   const [showEducationErrors, setShowEducationErrors] = useState(false)
+  const [simError, setSimError] = useState('')
   const [draft, setDraft] = useState<EmployeeEditDraft>(() => ({
     name: employee.name,
     birthDate: employee.birthDate,
@@ -364,13 +366,20 @@ export function EmployeeProfileEditWizard({ employee, areas, roles, onBack, onSa
   })
   const educationValid = educationErrors.every((error) => !error.level && !error.institution && !error.graduationDate)
   const canContinue = step === 1 ? Boolean(draft.name?.trim() && draft.accountRole) : step === 2 ? Boolean(draft.birthDate) : step === 3 ? educationValid : step === 4 ? Boolean(draft.position.trim() && draft.joinDate) : true
-  const save = () => onSave({
+  const save = () => {
+    const simNumber = profileData.personal.simNumber?.trim() ?? ''
+    const duplicate = simNumber && employees.some((other) => other.id !== employee.id && other.profileData?.personal.simNumber?.trim().toLocaleUpperCase('id-ID') === simNumber.toLocaleUpperCase('id-ID'))
+    if (duplicate) { setStep(2); setSimError('Nomor SIM sudah digunakan karyawan lain.'); return }
+    setSimError('')
+    onSave({
     ...draft,
+    profileData: { ...profileData, personal: { ...profileData.personal, simNumber } },
     photoUrl: profileData.user.profilePicture?.url,
     department: profileData.employment.department,
     workExperienceHistory: workExperiences.filter((entry) => Object.entries(entry).some(([key, value]) => key !== 'id' && String(value).trim())),
     educationHistory: educationHistory.filter((entry) => Boolean(entry.level.trim() || entry.institution.trim() || entry.graduationDate || entry.gpa.trim() || entry.major.trim())),
-  })
+    })
+  }
   const areaOptions = areas.map((area) => ({ value: area, label: area }))
   const roleOptions = roles.map((role) => ({ value: role, label: role }))
   const contractOptions = (['PKWT', 'PKWTT', 'Freelance', 'Magang'] as const).map((value) => ({ value, label: value }))
@@ -406,6 +415,9 @@ export function EmployeeProfileEditWizard({ employee, areas, roles, onBack, onSa
           <EmployeeEditUpload label="Kartu Keluarga (KK)" value={profileData.personal.familyCardDocument} onChange={(value) => updatePersonal({ familyCardDocument: value })} accept="application/pdf" allowedTypes={['application/pdf']} maxBytes={10 * 1024 * 1024} helperText="PDF · maks. 10 MB" />
           <FormField label="Nomor KTP *"><TextField value={profileData.personal.identityCardNumber} onChange={(event) => updatePersonal({ identityCardNumber: event.target.value })} aria-label="Nomor KTP" /></FormField>
           <FormField label="Nomor KK *"><TextField value={profileData.personal.familyCardNumber} onChange={(event) => updatePersonal({ familyCardNumber: event.target.value })} aria-label="Nomor KK" /></FormField>
+          <FormField label="Nomor SIM"><TextField value={profileData.personal.simNumber ?? ''} onChange={(event) => { updatePersonal({ simNumber: event.target.value }); setSimError('') }} aria-label="Nomor SIM" /></FormField>
+          <FormField label="Masa Berlaku SIM"><DatePicker value={profileData.personal.simExpiryDate ?? ''} onChange={(value) => updatePersonal({ simExpiryDate: value })} ariaLabel="Masa berlaku SIM" /></FormField>
+          {simError && <p className="employee-profile-edit-validation" role="alert">{simError}</p>}
           <FormField label="Tempat Lahir *"><TextField value={profileData.personal.birthPlace} onChange={(event) => updatePersonal({ birthPlace: event.target.value })} aria-label="Tempat lahir" /></FormField>
           <FormField label="Tanggal Lahir *"><DatePicker value={draft.birthDate ?? ''} onChange={(value) => updateDraft('birthDate', value)} ariaLabel="Tanggal lahir" required /></FormField>
           <FormField label="Jenis Kelamin *"><TextField value={profileData.personal.gender} onChange={(event) => updatePersonal({ gender: event.target.value })} aria-label="Jenis kelamin" /></FormField>
