@@ -7,6 +7,28 @@ import type { ApplicationStatus, Candidate, CandidateSource } from '../features/
 /** Shared durations for the site's restrained interaction motion. */
 export const motionDuration = { route: 220, tab: 180, modal: 200, modalExit: 180, popover: 150, toast: 200 } as const
 
+let bodyScrollLockCount = 0
+let bodyOverflowBeforeLock = ''
+
+/** Ref-counted body scroll lock so overlapping dialogs cannot leave the page stuck. */
+export function useBodyScrollLock(locked: boolean) {
+  useEffect(() => {
+    if (!locked) return
+    if (bodyScrollLockCount === 0) {
+      bodyOverflowBeforeLock = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    bodyScrollLockCount += 1
+    return () => {
+      bodyScrollLockCount = Math.max(0, bodyScrollLockCount - 1)
+      if (bodyScrollLockCount === 0) {
+        document.body.style.overflow = bodyOverflowBeforeLock
+        bodyOverflowBeforeLock = ''
+      }
+    }
+  }, [locked])
+}
+
 type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'icon' | 'link' | 'chip'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
@@ -20,6 +42,7 @@ export function Button({ variant = 'outline', active = false, className = '', ch
 
 type DialogModalProps = {
   title: string
+  subtitle?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -28,18 +51,17 @@ type DialogModalProps = {
 }
 
 /** Shared FixWork modal shell with viewport-safe sizing, focus management, and standard header/footer styling. */
-export function DialogModal({ title, onClose, children, footer, className = '', closeLabel = 'Tutup dialog' }: DialogModalProps) {
+export function DialogModal({ title, subtitle, onClose, children, footer, className = '', closeLabel = 'Tutup dialog' }: DialogModalProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const titleId = useId()
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  useBodyScrollLock(true)
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const previousOverflow = document.body.style.overflow
     const dialog = dialogRef.current
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])
-    document.body.style.overflow = 'hidden'
     dialog?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); return }
@@ -51,7 +73,6 @@ export function DialogModal({ title, onClose, children, footer, className = '', 
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
       if (previousFocus?.isConnected) previousFocus.focus()
     }
@@ -59,7 +80,7 @@ export function DialogModal({ title, onClose, children, footer, className = '', 
 
   return createPortal(<div className="onboarding-modal-backdrop employee-directory-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section ref={dialogRef} tabIndex={-1} className={`onboarding-modal employee-directory-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <header className="onboarding-modal-header"><h2 id={titleId}>{title}</h2><Button variant="icon" onClick={onClose} aria-label={closeLabel}><X size={19} /></Button></header>
+      <header className="onboarding-modal-header"><div className="dialog-modal-heading"><h2 id={titleId}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><Button variant="icon" onClick={onClose} aria-label={closeLabel}><X size={19} /></Button></header>
       {children}
       {footer}
     </section>

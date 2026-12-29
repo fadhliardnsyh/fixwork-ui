@@ -1,16 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Avatar, Button, EmptyState, motionDuration, usePresence } from '../../components/ui'
+import { Avatar, Button, EmptyState, motionDuration, useBodyScrollLock, usePresence } from '../../components/ui'
 import type { Candidate } from '../candidates/types'
 
 export function CandidateMiniProfileModal({ candidate, onClose, onViewProfile }: { candidate: Candidate | null; onClose: () => void; onViewProfile: (candidate: Candidate) => void }) {
   const { rendered, visible } = usePresence(candidate, motionDuration.modal)
+  useBodyScrollLock(Boolean(rendered))
   const dialogRef = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!rendered) return
-    const previousOverflow = document.body.style.overflow
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    document.body.style.overflow = 'hidden'
     dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { onClose(); return }
@@ -23,7 +22,7 @@ export function CandidateMiniProfileModal({ candidate, onClose, onViewProfile }:
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKeyDown); previouslyFocused?.focus() }
+    return () => { window.removeEventListener('keydown', onKeyDown); previouslyFocused?.focus() }
   }, [onClose, rendered?.id])
 
   if (!rendered) return null

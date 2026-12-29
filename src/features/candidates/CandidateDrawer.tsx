@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, Eye, EyeOff, Info, X } from 'lucide-react'
-import { Avatar, Button, motionDuration, ProgressStepper, TextField, usePresence } from '../../components/ui'
+import { Avatar, Button, motionDuration, ProgressStepper, TextField, useBodyScrollLock, usePresence } from '../../components/ui'
 import type { Application, Candidate, OnboardingPlan } from './types'
 
 type CandidateDrawerProps = {
@@ -30,6 +30,7 @@ export function CandidateDrawer({ candidate, application, plan, onClose, onSave 
   const [workSchedule, setWorkSchedule] = useState('Office Hour')
   const [accountRole, setAccountRole] = useState('Staff')
   const [error, setError] = useState('')
+  useBodyScrollLock(Boolean(candidate))
 
   useEffect(() => {
     if (!candidate) return
@@ -40,11 +41,9 @@ export function CandidateDrawer({ candidate, application, plan, onClose, onSave 
 
   useEffect(() => {
     if (!candidate) return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKeyDown)
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', onKeyDown) }
+    return () => { window.removeEventListener('keydown', onKeyDown) }
   }, [candidate, onClose])
 
   const nextStep = () => {

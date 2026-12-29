@@ -11,9 +11,9 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`)) : '—'
 const statusClass = (status: PerformanceFormTemplate['status']) => status === 'Aktif' ? 'performance-status--active' : status === 'Diarsipkan' ? 'performance-status--archived' : 'performance-status--draft'
 const listRoute = '/master-data/master-form?tab=quiz'
-type Props = { templateId?: string; templates: PerformanceFormTemplate[]; scoringConfiguration: PerformanceScoringConfiguration; onTemplatesChange: (update: (current: PerformanceFormTemplate[]) => PerformanceFormTemplate[]) => void; onNavigate: (path: string) => void; backHandlerRef?: MutableRefObject<((nextPath?: string) => boolean) | null> }
+type Props = { templateId?: string; templates: PerformanceFormTemplate[]; scoringConfiguration: PerformanceScoringConfiguration; onTemplatesChange: (update: (current: PerformanceFormTemplate[]) => PerformanceFormTemplate[]) => void; onNavigate: (path: string) => void; backHandlerRef?: MutableRefObject<((nextPath?: string) => boolean) | null>; navigationGuardRef?: MutableRefObject<((nextPath?: string) => boolean) | null> }
 
-export function PerformanceFormPage({ templateId, templates, scoringConfiguration, onTemplatesChange, onNavigate, backHandlerRef }: Props) {
+export function PerformanceFormPage({ templateId, templates, scoringConfiguration, onTemplatesChange, onNavigate, backHandlerRef, navigationGuardRef }: Props) {
   const companyRatingConfig = scoringConfiguration
   const [editing, setEditing] = useState<PerformanceFormTemplate | null>(null)
   const [baseline, setBaseline] = useState<PerformanceFormTemplate | null>(null)
@@ -31,14 +31,18 @@ export function PerformanceFormPage({ templateId, templates, scoringConfiguratio
     else { setEditing(null); setBaseline(null) }
   }, [templateId])
   const dirty = Boolean(editing && baseline && JSON.stringify(editing) !== JSON.stringify(baseline))
-  const requestList = (nextPath = listRoute) => {
+  const canNavigateAway = (nextPath = listRoute) => {
     if (dirty && !window.confirm('Perubahan yang belum disimpan akan hilang. Lanjutkan tanpa menyimpan?')) return false
+    return true
+  }
+  const requestList = (nextPath = listRoute) => {
+    if (!canNavigateAway(nextPath)) return false
     setNotice(''); onNavigate(nextPath); return true
   }
   useEffect(() => {
-    if (!backHandlerRef) return
-    backHandlerRef.current = templateId ? requestList : null
-    return () => { backHandlerRef.current = null }
+    if (backHandlerRef) backHandlerRef.current = templateId ? requestList : null
+    if (navigationGuardRef) navigationGuardRef.current = templateId ? canNavigateAway : null
+    return () => { if (backHandlerRef) backHandlerRef.current = null; if (navigationGuardRef) navigationGuardRef.current = null }
   })
   useEffect(() => {
     if (!templateId) return
