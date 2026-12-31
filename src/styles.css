@@ -7397,6 +7397,18 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .sim-expiry-settings-error,.sim-expiry-settings-saved { margin:0; font-size:12px; }
 .sim-expiry-settings-error { color:#b4232f; }
 .sim-expiry-settings-saved { color:#177245; }
+.sim-expiry-channel-section,.sim-expiry-interval-section { display:grid; gap:12px; }
+.sim-expiry-channel-section > h3,.sim-expiry-interval-section > h3 { margin:0; color:#34435a; font-size:14px; }
+.sim-expiry-channel-row { display:grid; gap:12px; padding:12px 0; border-top:1px solid #e8edf3; }
+.sim-expiry-channel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.sim-expiry-channel-heading strong { color:#40516a; font-size:13px; }
+.sim-expiry-channel-content { display:grid; gap:9px; padding:0 0 2px; }
+.sim-expiry-recipient-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:9px; }
+.sim-expiry-recipient-entry > .ui-button { min-height:40px; }
+.sim-expiry-recipient-list { display:flex; flex-wrap:wrap; gap:7px; }
+.sim-expiry-recipient-list > span { display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:3px 6px 3px 10px; border:1px solid #dce4f0; border-radius:999px; color:#4c5d75; background:#f9fbff; font-size:11px; overflow-wrap:anywhere; }
+.sim-expiry-recipient-list > span .ui-button { width:24px; height:24px; min-height:24px; color:#748197; }
+.sim-expiry-recipient-list > small { color:#8793a5; font-size:11px; }
 @media (max-width:700px) { .sim-expiry-settings-card { padding:15px; } .sim-expiry-settings-grid { grid-template-columns:minmax(0,1fr); } }
 @media (max-width: 600px) { .flexible-assignment-break-fields { grid-template-columns: minmax(0, 1fr); } }
 

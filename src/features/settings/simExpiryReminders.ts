@@ -1,10 +1,14 @@
 export type SIMReminderConfiguration = {
   enabled: boolean
   leadDays: number
-  cadenceDays: number | null
   postExpiryDays: number | null
   timezone: string
   enabledFrom?: string
+  channels: {
+    email: { enabled: boolean; recipients: string[] }
+    whatsapp: { enabled: boolean; recipients: string[] }
+    push: { enabled: boolean }
+  }
 }
 
 export type SIMReminderOccurrence = { date: string; kind: 'before-expiry' | 'expiry-day' | 'after-expiry' }
@@ -18,7 +22,7 @@ const addDays = (value: string, days: number) => {
   return date.toISOString().slice(0, 10)
 }
 
-/** Builds calendar-day occurrences; the scheduler can use each date as an idempotency-key input. */
+/** Daily calendar dates; an HRMS scheduler can use these to send only today's occurrences. */
 export function buildSIMReminderSchedule(input: {
   expiryDate: string
   configuration: SIMReminderConfiguration
@@ -26,34 +30,41 @@ export function buildSIMReminderSchedule(input: {
 }): SIMReminderOccurrence[] {
   const { expiryDate, configuration } = input
   const effectiveFrom = input.effectiveFrom ?? configuration.enabledFrom
-  const { leadDays, cadenceDays, postExpiryDays } = configuration
-  if (!configuration.enabled || !isISODate(expiryDate) || !Number.isInteger(leadDays) || leadDays < 1 || cadenceDays === null || !Number.isInteger(cadenceDays) || cadenceDays < 1) return []
+  const { leadDays, postExpiryDays } = configuration
+  if (!configuration.enabled || !isISODate(expiryDate) || !Number.isInteger(leadDays) || leadDays < 1) return []
   if (postExpiryDays !== null && postExpiryDays !== 0 && (!Number.isInteger(postExpiryDays) || postExpiryDays < 1)) return []
   if (effectiveFrom && !isISODate(effectiveFrom)) return []
 
   const firstDate = addDays(expiryDate, -leadDays)
   const latestDate = postExpiryDays ? addDays(expiryDate, postExpiryDays) : expiryDate
-  const occurrences = new Map<string, SIMReminderOccurrence>()
-  let date = firstDate
-  while (date <= latestDate) {
-    if (date <= expiryDate && (!effectiveFrom || date >= effectiveFrom)) occurrences.set(date, { date, kind: 'before-expiry' })
-    if (date > expiryDate && postExpiryDays && (!effectiveFrom || date >= effectiveFrom)) occurrences.set(date, { date, kind: 'after-expiry' })
-    date = addDays(date, cadenceDays)
+  const startDate = effectiveFrom && effectiveFrom > firstDate ? effectiveFrom : firstDate
+  if (startDate > latestDate) return []
+  const occurrences: SIMReminderOccurrence[] = []
+  for (let date = startDate; date <= latestDate; date = addDays(date, 1)) {
+    occurrences.push({ date, kind: date < expiryDate ? 'before-expiry' : date === expiryDate ? 'expiry-day' : 'after-expiry' })
   }
-  if ((!effectiveFrom || expiryDate >= effectiveFrom) && expiryDate >= firstDate) occurrences.set(expiryDate, { date: expiryDate, kind: 'expiry-day' })
-  return [...occurrences.values()].sort((left, right) => left.date.localeCompare(right.date))
+  return occurrences
 }
 
-export const simReminderOccurrenceKey = (employeeId: string, expiryDate: string, occurrenceDate: string) => `sim-expiry:${employeeId}:${expiryDate}:${occurrenceDate}`
+export const simReminderDeliveryKey = (employeeId: string, expiryDate: string, occurrenceDate: string, channel: 'email' | 'whatsapp' | 'push', recipient: string) => `sim-expiry:${employeeId}:${expiryDate}:${occurrenceDate}:${channel}:${recipient}`
 
-export function getDueSIMReminderOccurrences(input: {
+export function getDueSIMReminderDeliveries(input: {
   employeeId: string
   expiryDate: string
   today: string
   configuration: SIMReminderConfiguration
+  pushRecipients?: string[]
 }) {
-  return buildSIMReminderSchedule(input).filter(({ date }) => date === input.today).map((occurrence) => ({
-    ...occurrence,
-    idempotencyKey: simReminderOccurrenceKey(input.employeeId, input.expiryDate, occurrence.date),
-  }))
+  const occurrence = buildSIMReminderSchedule(input).find(({ date }) => date === input.today)
+  if (!occurrence) return []
+  const deliveries: Array<SIMReminderOccurrence & { channel: 'email' | 'whatsapp' | 'push'; recipient: string; idempotencyKey: string }> = []
+  const recipients = [
+    ...(input.configuration.channels.email.enabled ? input.configuration.channels.email.recipients.map((recipient) => ['email', recipient] as const) : []),
+    ...(input.configuration.channels.whatsapp.enabled ? input.configuration.channels.whatsapp.recipients.map((recipient) => ['whatsapp', recipient] as const) : []),
+    ...(input.configuration.channels.push.enabled ? (input.pushRecipients ?? []).map((recipient) => ['push', recipient] as const) : []),
+  ]
+  for (const [channel, recipient] of recipients) {
+    deliveries.push({ ...occurrence, channel, recipient, idempotencyKey: simReminderDeliveryKey(input.employeeId, input.expiryDate, occurrence.date, channel, recipient) })
+  }
+  return deliveries
 }
