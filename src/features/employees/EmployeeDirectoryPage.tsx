@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, Eye, FilePenLine, MoreHorizontal, Pencil, Search, UserRoundCheck, UserRoundPlus, UserRoundX, UsersRound, X } from 'lucide-react'
+import { AlertTriangle, ArrowDownUp, CalendarClock, CalendarDays, CheckCircle2, Eye, FilePenLine, MoreHorizontal, Pencil, Search, UserRoundCheck, UserRoundPlus, UserRoundX, UsersRound, X } from 'lucide-react'
 import { ActionPopover, Button, Checkbox, ConfirmationDialog, EmptyState, EmploymentContractBadge, FormField, PresenceGate, ProgressStepper, SegmentedTabs, SelectField, Surface, TextField, Toast, useBodyScrollLock } from '../../components/ui'
 import type { ActionPopoverItem, ToastMessage } from '../../components/ui'
 import { DatePicker } from '../../components/DatePicker'
@@ -20,6 +20,7 @@ const employeeVendorById: Record<string, string> = {
   'EMP-0302': 'PT. Bangun Negara Bersama',
   'EMP-0403': 'PT. Cahaya Mitra Abadi',
 }
+export const isEmployeeVendor = (employeeId: string) => Boolean(employeeVendorById[employeeId])
 
 const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const dateFromKey = (value: string) => {
@@ -52,6 +53,13 @@ function ContractRemaining({ employee, today }: { employee: EmployeeDirectoryRec
     {days < 7 && <AlertTriangle size={15} aria-hidden="true" />}
     {label}
   </span>
+}
+
+function SIMExpiryCell({ employee, today }: { employee: EmployeeDirectoryRecord; today: string }) {
+  const expiryDate = employee.profileData?.personal.simExpiryDate?.trim()
+  if (!expiryDate) return <span className="employee-sim-expiry-empty">—</span>
+  const remaining = daysBetween(today, expiryDate)
+  return <div className="employee-sim-expiry-cell"><strong>{formatDate(expiryDate)}</strong>{remaining < 0 ? <EmployeeBadge label={`Kedaluwarsa ${Math.abs(remaining)} hari lalu`} tone="pink" /> : remaining === 0 ? <EmployeeBadge label="Berakhir hari ini" tone="amber" /> : <span>{remaining} hari lagi</span>}</div>
 }
 
 function EmployeeActionMenu({ employee, onView, onEdit, onChangeStatus }: {
@@ -204,6 +212,7 @@ export function EmployeeDirectoryPage({ employees, onEmployeesChange, onNavigate
   const [search, setSearch] = useState('')
   const [employeeCategory, setEmployeeCategory] = useState<'organik' | 'vendor'>('organik')
   const [accountStatusFilter, setAccountStatusFilter] = useState('')
+  const [simExpirySort, setSimExpirySort] = useState<'asc' | 'desc'>('asc')
   const [detailEmployee, setDetailEmployee] = useState<EmployeeDirectoryRecord | null>(null)
   const [pendingStatus, setPendingStatus] = useState<PendingStatusChange | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -223,6 +232,15 @@ export function EmployeeDirectoryPage({ employees, onEmployeesChange, onNavigate
     return haystack.includes(search.trim().toLocaleLowerCase('id-ID'))
       && (!accountStatusFilter || employee.accountStatus === accountStatusFilter)
   }), [accountStatusFilter, categoryEmployees, employeeCategory, employees, search])
+  const sortedEmployees = useMemo(() => [...filteredEmployees].sort((left, right) => {
+    const leftDate = left.profileData?.personal.simExpiryDate?.trim() ?? ''
+    const rightDate = right.profileData?.personal.simExpiryDate?.trim() ?? ''
+    if (!leftDate && !rightDate) return left.name.localeCompare(right.name, 'id-ID')
+    if (!leftDate) return 1
+    if (!rightDate) return -1
+    const result = leftDate.localeCompare(rightDate) || left.name.localeCompare(right.name, 'id-ID')
+    return simExpirySort === 'asc' ? result : -result
+  }), [filteredEmployees, simExpirySort])
   const activeCount = employees.filter((employee) => employee.employmentStatus === 'Aktif').length
   const expiringCount = employees.filter((employee) => employee.employmentStatus === 'Aktif' && employee.contractEndDate !== null && daysBetween(today, employee.contractEndDate) >= 0 && daysBetween(today, employee.contractEndDate) <= 30).length
   const retirementCount = employees.filter((employee) => employee.employmentStatus === 'Aktif' && employee.retirementTargetDate !== null && daysBetween(today, employee.retirementTargetDate) >= 0 && daysBetween(today, employee.retirementTargetDate) <= 365).length
@@ -265,9 +283,9 @@ export function EmployeeDirectoryPage({ employees, onEmployeesChange, onNavigate
           </div>
           <div className="employee-directory-toolbar-actions"><Button variant="outline" onClick={() => onNavigate('/manajemen-manpower/karyawan-nonaktif')}><UserRoundX size={16} aria-hidden="true" />Karyawan Nonaktif</Button><Button variant="primary" className="employee-directory-add" onClick={() => onNavigate('/manajemen-manpower/daftar-karyawan/new')}><UserRoundPlus size={16} aria-hidden="true" />Tambah Karyawan</Button></div>
         </div>
-        <SharedDataTable wrapperClassName="employee-directory-shared-table" resetKey={`${employeeCategory}-${search}-${accountStatusFilter}-${employees.map((employee) => `${employee.id}:${employee.employmentStatus}:${employee.accountStatus}`).join(',')}`} dataCount={filteredEmployees.length} caption={`Daftar karyawan ${employeeCategory}`} stickyActionColumn>
-          <table className={`employee-directory-table${employeeCategory === 'vendor' ? ' employee-directory-table--vendor' : ''}`}><thead><tr><th>Nama karyawan</th>{employeeCategory === 'vendor' && <th>Vendor</th>}<th>Posisi pekerjaan</th><th>Jenis kontrak</th><th>Area</th><th>Tanggal bergabung</th><th>Tanggal selesai</th><th>Sisa masa kontrak</th><th>Status kontrak</th><th>Role akun</th><th>Status akun</th><th>Aksi</th></tr></thead><tbody>
-            {filteredEmployees.map((employee) => {
+        <SharedDataTable wrapperClassName="employee-directory-shared-table" resetKey={`${employeeCategory}-${search}-${accountStatusFilter}-${employees.map((employee) => `${employee.id}:${employee.employmentStatus}:${employee.accountStatus}:${employee.profileData?.personal.simExpiryDate ?? ''}`).join(',')}`} dataCount={sortedEmployees.length} caption={`Daftar karyawan ${employeeCategory}`} stickyActionColumn>
+          <table className={`employee-directory-table${employeeCategory === 'vendor' ? ' employee-directory-table--vendor' : ''}`}><thead><tr><th>Nama karyawan</th>{employeeCategory === 'vendor' && <th>Vendor</th>}<th>Posisi pekerjaan</th><th>Jenis kontrak</th><th>Area</th><th>Tanggal bergabung</th><th>Tanggal selesai</th><th>Sisa masa kontrak</th><th>Status kontrak</th><th>Role akun</th><th>Status akun</th><th aria-sort={simExpirySort === 'asc' ? 'ascending' : 'descending'}><button type="button" className="employee-sim-expiry-sort" onClick={() => setSimExpirySort((current) => current === 'asc' ? 'desc' : 'asc')} aria-label={`Urutkan masa berlaku SIM ${simExpirySort === 'asc' ? 'menurun' : 'menaik'}`}>Masa Berlaku SIM <ArrowDownUp size={14} aria-hidden="true" /></button></th><th>Aksi</th></tr></thead><tbody>
+            {sortedEmployees.map((employee) => {
               const contractStatus = getContractStatus(employee, today)
               const contractTone: BadgeTone = contractStatus === 'Aktif' ? 'green' : contractStatus === 'Segera berakhir' ? 'amber' : contractStatus === 'Nonaktif' ? 'gray' : 'pink'
               const vendorName = employeeVendorById[employee.id]
@@ -283,10 +301,11 @@ export function EmployeeDirectoryPage({ employees, onEmployeesChange, onNavigate
                 <td><EmployeeBadge label={contractStatus} tone={contractTone} /></td>
                 <td>{employee.accountRole}</td>
                 <td><EmployeeBadge label={employee.accountStatus} tone={employee.accountStatus === 'Aktif' ? 'green' : 'gray'} /></td>
+                <td><SIMExpiryCell employee={employee} today={today} /></td>
                 <td><EmployeeActionMenu employee={employee} onView={setDetailEmployee} onEdit={(selected) => onNavigate(`/manajemen-manpower/daftar-karyawan/${encodeURIComponent(selected.id)}/edit?from=directory`)} onChangeStatus={changeStatus} /></td>
               </tr>
             })}
-            {filteredEmployees.length === 0 && <EmptyState asTableRow colSpan={employeeCategory === 'vendor' ? 12 : 11} className="empty-state--table" title={employees.length === 0 ? 'Belum ada data karyawan' : 'Tidak ada karyawan yang cocok'} text={employees.length === 0 ? 'Data karyawan akan tampil di sini.' : 'Ubah kata kunci atau filter untuk melihat karyawan.'} />}
+            {sortedEmployees.length === 0 && <EmptyState asTableRow colSpan={employeeCategory === 'vendor' ? 13 : 12} className="empty-state--table" title={employees.length === 0 ? 'Belum ada data karyawan' : 'Tidak ada karyawan yang cocok'} text={employees.length === 0 ? 'Data karyawan akan tampil di sini.' : 'Ubah kata kunci atau filter untuk melihat karyawan.'} />}
           </tbody></table>
         </SharedDataTable>
       </Surface>

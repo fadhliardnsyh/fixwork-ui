@@ -4921,7 +4921,7 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .employee-directory-search input { min-width: 0; }
 .employee-directory-reset { white-space: nowrap; }
 .employee-directory-shared-table { min-width: 0; }
-.employee-directory-table { width: 1660px; min-width: 1660px; table-layout: fixed; }
+.employee-directory-table { width: 1830px; min-width: 1830px; table-layout: fixed; }
 .employee-directory-table th { height: 50px; padding: 0 13px; }
 .employee-directory-table th:nth-child(1) { width: 205px; }
 .employee-directory-table th:nth-child(2) { width: 205px; }
@@ -4933,8 +4933,9 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .employee-directory-table th:nth-child(8) { width: 155px; }
 .employee-directory-table th:nth-child(9) { width: 145px; }
 .employee-directory-table th:nth-child(10) { width: 135px; }
-.employee-directory-table th:nth-child(11) { width: 80px; }
-.employee-directory-table--vendor { width: 1850px; min-width: 1850px; }
+.employee-directory-table th:nth-child(11) { width: 170px; }
+.employee-directory-table th:nth-child(12) { width: 80px; }
+.employee-directory-table--vendor { width: 2020px; min-width: 2020px; }
 .employee-directory-table--vendor th:nth-child(1) { width: 205px; }
 .employee-directory-table--vendor th:nth-child(2) { width: 205px; }
 .employee-directory-table--vendor th:nth-child(3) { width: 205px; }
@@ -4946,7 +4947,14 @@ table.shared-data-table { width: max-content; min-width: 100%; max-width: none; 
 .employee-directory-table--vendor th:nth-child(9) { width: 155px; }
 .employee-directory-table--vendor th:nth-child(10) { width: 145px; }
 .employee-directory-table--vendor th:nth-child(11) { width: 135px; }
-.employee-directory-table--vendor th:nth-child(12) { width: 80px; }
+.employee-directory-table--vendor th:nth-child(12) { width: 170px; }
+.employee-directory-table--vendor th:nth-child(13) { width: 80px; }
+.employee-sim-expiry-sort { display:inline-flex; align-items:center; gap:5px; padding:0; border:0; color:inherit; background:transparent; font:inherit; text-align:left; cursor:pointer; }
+.employee-sim-expiry-sort:hover { color:var(--color-primary); }
+.employee-sim-expiry-cell { display:grid; gap:4px; color:#627087; font-size:11px; }
+.employee-sim-expiry-cell strong { color:#40516a; font-size:11px; font-weight:600; }
+.employee-sim-expiry-cell .ui-badge { justify-self:start; }
+.employee-sim-expiry-empty { color:#8793a5; }
 .employee-directory-table td { height: 66px; padding: 10px 13px; }
 .employee-name-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .employee-name-cell > div { display: grid; gap: 4px; min-width: 0; }

@@ -747,7 +747,7 @@ function App() {
         : path === '/pengaturan/mobile-app'
           ? <MobileAppSettingsPage employees={employeeDirectory} />
         : path === '/pengaturan/pemberitahuan'
-          ? <SIMExpirySettingsPage />
+          ? <SIMExpirySettingsPage employees={employeeDirectory} />
         : path === '/compensation-benefit/payroll' || path.startsWith('/compensation-benefit/payroll/groups') || path.startsWith('/compensation-benefit/payroll/runs/')
           ? <PayrollPrototypePage route={route} employees={employeeDirectory} onNavigate={goTo} />
         : path.startsWith('/compensation-benefit/komponen-payroll')

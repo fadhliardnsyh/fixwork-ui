@@ -5,8 +5,8 @@ export type SIMReminderConfiguration = {
   timezone: string
   enabledFrom?: string
   channels: {
-    email: { enabled: boolean; recipients: string[] }
-    whatsapp: { enabled: boolean; recipients: string[] }
+    email: { enabled: boolean; recipientEmployeeIds: string[] }
+    whatsapp: { enabled: boolean; recipientEmployeeIds: string[] }
     push: { enabled: boolean }
   }
 }
@@ -53,14 +53,25 @@ export function getDueSIMReminderDeliveries(input: {
   expiryDate: string
   today: string
   configuration: SIMReminderConfiguration
+  employees?: Array<{ id: string; profileData?: { user?: { employmentEmail?: string; personalEmail?: string; whatsappNumber?: string } } }>
   pushRecipients?: string[]
 }) {
   const occurrence = buildSIMReminderSchedule(input).find(({ date }) => date === input.today)
   if (!occurrence) return []
   const deliveries: Array<SIMReminderOccurrence & { channel: 'email' | 'whatsapp' | 'push'; recipient: string; idempotencyKey: string }> = []
+  const employeeById = new Map((input.employees ?? []).map((employee) => [employee.id, employee]))
+  const emailRecipients = input.configuration.channels.email.recipientEmployeeIds.flatMap((id) => {
+    const employee = employeeById.get(id)
+    const email = employee?.profileData?.user?.employmentEmail?.trim() || employee?.profileData?.user?.personalEmail?.trim()
+    return email ? [['email', email] as const] : []
+  })
+  const whatsappRecipients = input.configuration.channels.whatsapp.recipientEmployeeIds.flatMap((id) => {
+    const number = employeeById.get(id)?.profileData?.user?.whatsappNumber?.trim()
+    return number ? [['whatsapp', number] as const] : []
+  })
   const recipients = [
-    ...(input.configuration.channels.email.enabled ? input.configuration.channels.email.recipients.map((recipient) => ['email', recipient] as const) : []),
-    ...(input.configuration.channels.whatsapp.enabled ? input.configuration.channels.whatsapp.recipients.map((recipient) => ['whatsapp', recipient] as const) : []),
+    ...(input.configuration.channels.email.enabled ? emailRecipients : []),
+    ...(input.configuration.channels.whatsapp.enabled ? whatsappRecipients : []),
     ...(input.configuration.channels.push.enabled ? (input.pushRecipients ?? []).map((recipient) => ['push', recipient] as const) : []),
   ]
   for (const [channel, recipient] of recipients) {
